@@ -208,7 +208,7 @@ html.testing body::before{content:"";position:fixed;z-index:30;top:var(--top);le
 /* Home holds still: only the list of poems scrolls. The real slider is invisible, or iPhones draw a box around the knob. */
 #stops{opacity:0;box-shadow:none}
 input[type=range]::-webkit-slider-thumb{box-shadow:none}
-@media(min-height:560px) and (min-width:360px),(min-height:640px){
+@media(min-height:620px) and (min-width:360px),(min-height:640px){
 #ride:not([hidden]){display:flex;flex-direction:column;height:100vh;height:100dvh;padding-bottom:0}
 #ride>*{flex:none}
 #homeAdd{align-self:flex-start;margin-bottom:12px}
@@ -228,6 +228,7 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
 
 <main id="ride" hidden>
   <p id="intro">Keep the poems you love in your pocket, and read one at every stop. No signal needed.</p>
+  <p id="saved" class="soft" role="status" style="margin-top:6px" hidden></p>
   <button id="homeAdd">add a poem from a book</button>
   <h1 tabindex="-1" id="count"></h1>
   <p id="mins" class="soft" style="margin-top:12px"></p>
@@ -733,7 +734,7 @@ function route(s){if(peeked){unpeek();if(s.v==='ride'&&view==='ride'){here=s;ret
 function show(v){
   if(shut)shut();{const t=$('toast');if(t)t.remove()}view=v;for(const n of ['ride','collection','adding','library','write','read','end','poster','dev'])$(n).hidden=n!==v;
   $('homeBar').hidden=v==='read';$('navRide').hidden=$('navLib').hidden=$('navColl').hidden=$('tone').hidden=v==='poster';$('navClose').hidden=v!=='poster';$('type').hidden=true;
-  document.documentElement.classList.toggle('fixed',v==='read'||v==='ride'&&matchMedia('(min-height:560px) and (min-width:360px),(min-height:640px)').matches);
+  document.documentElement.classList.toggle('fixed',v==='read'||v==='ride'&&matchMedia('(min-height:620px) and (min-width:360px),(min-height:640px)').matches);
   for(const [n,on] of [['navRide',v==='ride'],['navLib',v==='library'],['navColl',v==='collection'||v==='write'||v==='adding']])on?$(n).setAttribute('aria-current','page'):$(n).removeAttribute('aria-current');
   if(v!=='read'){cur=null;awake(false)}
   if(v!=='read'&&v!=='poster')store.set('now',null);
@@ -774,7 +775,9 @@ const filter=()=>{const v=store.get('flt','any');return v==='new'?v:'any'};
 // A newer version is already on the phone. It is put in place on the home page, never in the middle of a poem or a draft.
 let newer=false;function renew(){if(newer&&(view==='ride'||view==='dev')&&!peeked&&!shut&&!held){newer=false;location.reload()}}
 function ride(){if(newer)setTimeout(renew);if(!deck.length)deal();show('ride');shown=[];drawRide()}
-let offline=!location.protocol.startsWith('http');
+let offline=!location.protocol.startsWith('http'),saving=false;
+// Every poem is on the phone, not only the ones in this ride, so it says so by itself under the introduction.
+function savedLine(){const t=offline?'All '+all().length.toLocaleString('en-US')+' poems saved offline.':saving?'Saving all poems for offline.':'';$('saved').hidden=!t;if($('saved').textContent!==t)$('saved').textContent=t}
 // The ride is packed ahead: it stays the same until you shuffle it, change it, or finish it.
 function packed(n,src,flt,fresh){
   const k=store.get('pack',null),ok=allow(src,flt==='new'?'any':flt);
@@ -785,7 +788,7 @@ function drawRide(fresh){
   const n=store.get('stops',3),src=source(),flt=filter(),set=packed(n,src,flt,fresh),ol=$('set');
   if(!sliding)place(n,!shown.length);$('stops').setAttribute('aria-valuetext',n+(n===1?' stop':' stops'));
   $('count').textContent=n+(n===1?' stop':' stops');
-  $('mins').textContent=set.length+(set.length===1?' poem':' poems')+', about '+n*PER_STOP+' minutes.'+(offline?' Saved offline.':'');
+  $('mins').textContent=set.length+(set.length===1?' poem':' poems')+', about '+n*PER_STOP+' minutes.';savedLine();
   ol.textContent='';let at=1;
   set.forEach((p,i)=>{const s=span(p),li=el('li',null,shown.includes(p.id)?'':'new'),b=el('button'),d=el('span');
     d.append(el('b',p.title));if(p.by)d.append(el('small',p.by));b.append(el('span',s>1?at+'–'+(at+s-1):at,'soft'),d);
@@ -857,7 +860,7 @@ function run(){
   if(calm()){spot.set(spot.target);lift.set(document.hidden?0:lift.target);return pose(0)}
   if(running)return;let t0=performance.now();const tick=t=>{const dt=Math.min(.034,Math.max(.001,(t-t0)/1000));t0=t;spot.step(dt);lift.step(dt);pose(dt);running=spot.still&&lift.still&&stretch<.002?0:requestAnimationFrame(tick)};running=requestAnimationFrame(tick)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(running);running=0;held=sliding=false;lift.target=0}run()});
-addEventListener('resize',()=>{pose(0);if(view==='ride')document.documentElement.classList.toggle('fixed',matchMedia('(min-height:560px) and (min-width:360px),(min-height:640px)').matches)});
+addEventListener('resize',()=>{pose(0);if(view==='ride')document.documentElement.classList.toggle('fixed',matchMedia('(min-height:620px) and (min-width:360px),(min-height:640px)').matches)});
 function place(v,jump){$('stops').value=v;spot.tune(.42,.24).target=(v-1)/11;if(jump)spot.set(spot.target);run()}
 function setStops(n){if(n!==store.get('stops',3)){store.set('stops',n);drawRide()}}
 const grab=()=>{held=true;lift.tune(.22,.18).target=1;run()},drop=()=>{if(!held)return;held=sliding=false;lift.tune(.5,.38).target=0;place(store.get('stops',3))};
@@ -1442,7 +1445,7 @@ const now=store.get('now',null);
 });
 sweep();try{if(sessionStorage.getItem('ns-edge'))edgeOn(true)}catch(e){}
 {const ms=marks(),ok=ms.filter(m=>byId(m.id)||/^p/.test(m.id));if(ok.length<ms.length)store.set('marks',ok)} // marks of poems you deleted go too
-try{if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').then(r=>{let t=Date.now();addEventListener('visibilitychange',()=>{if(document.hidden)return;renew();if(Date.now()-t>60000){t=Date.now();r.update().catch(()=>{})}})}).catch(()=>{});
+try{if('serviceWorker' in navigator&&location.protocol.startsWith('http')){saving=true;savedLine();navigator.serviceWorker.register('sw.js').then(r=>{let t=Date.now();addEventListener('visibilitychange',()=>{if(document.hidden)return;renew();if(Date.now()-t>60000){t=Date.now();r.update().catch(()=>{})}})}).catch(()=>{saving=false;savedLine()});
   navigator.serviceWorker.addEventListener('message',e=>{if(e.data!=='new version')return;if(e.ports[0])e.ports[0].postMessage('ok');newer=true;renew()});navigator.serviceWorker.ready.then(()=>{offline=true;if(view==='ride')drawRide()})}}catch(e){}
 </script>
 </body>
