@@ -4,9 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>no service</title>
-<meta name="claude:search" content="A pocket poetry reader for subway rides. Choose how many stops you have and it lays out that many poems, one page at a time, in light or dark. Search a library of older English poems, photograph a page to bring a poem in, write one, and turn lines into a poster. Plain, quiet type with a glass slider.">
-<meta name="description" content="one poem per stop. works underground.">
-<meta name="theme-color" content="#ffffff">
+<meta name="claude:search" content="A pocket poetry reader for subway rides. Choose how many stops you have and it lays out that many poems, one page at a time, in light or dark. Search a library of poems in English, photograph a page to bring a poem in, write one, and turn lines into a poster. Plain, quiet type with a glass slider.">
+<meta name="description" content="One poem for every stop. 50,000 poems in English that work without a signal.">
+<meta property="og:title" content="no service">
+<meta property="og:description" content="One poem for every stop. 50,000 poems in English that work without a signal.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://zihan1011-lin.github.io/no-service/">
+<meta property="og:image" content="https://zihan1011-lin.github.io/no-service/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#e6e6df">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="no service">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -139,6 +145,7 @@ section{margin-top:40px}
 .leaving>.row{pointer-events:none;flex:0 1 auto;width:auto}.leaving>.row+.side{margin-left:auto}.leaving>.side:not(:last-child){visibility:hidden}.leaving>.side:last-child{color:var(--ink)}
 .closing{overflow:hidden;border-color:transparent;transition:height .28s var(--out),opacity .2s}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#aboutList:not(:empty){margin-top:16px}
 .chips button{min-height:44px;padding:0 14px;border:1px solid var(--rule)}
 .chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .stack{display:grid;gap:8px;margin-top:14px}
@@ -693,6 +700,10 @@ async function unpack(k){const c=await libCache(),n=PACKS.packs[k],get=async()=>
 function pack(k){let t=far.open.get(k);if(t)far.open.delete(k);else{t=unpack(k);t.catch(()=>far.open.delete(k))}far.open.set(k,t);if(far.open.size>3)far.open.delete(far.open.keys().next().value);return t}
 const lacks=ids=>[...new Set(ids)].map(byId).filter(p=>p&&p.raw==null);
 async function need(ps){for(const k of new Set(ps.map(p=>Math.floor(p.far/PACKS.per)))){const t=await pack(k);for(const p of ps)if(Math.floor(p.far/PACKS.per)===k)p.raw=t[p.far%PACKS.per]}}
+// The line that was looked for, whole. A long paragraph gives only the sentence.
+function quoteOf(raw,q,norm){const ls=raw.split('\n').flatMap(l=>l.length>140?l.match(/[^.!?;]+[.!?;]*["\u201d\u2019)]*\s*/g)||[l]:[l]).map(l=>l.trim()).filter(l=>norm(l)),has=l=>(' '+norm(l)).includes(' '+q);
+  let r=ls.find(has);if(r)return r;for(let n=2;n<4;n++)for(let i=0;i+n<=ls.length;i++){const t=ls.slice(i,i+n);if(has(t.join(' ')))return t.join(' / ')}
+  const ws=[...new Set(q.split(' '))];let top=0;for(const l of ls){const x=' '+norm(l)+' ',s=ws.filter(w=>x.includes(' '+w+' ')).length;if(s>top){top=s;r=l}}return r||''}
 /* Looking through 50,000 poems happens beside the page, so typing never waits for it. */
 function digger(){
   let ix=null,vocab=null;const txt=new Map(),fold=[];
@@ -709,7 +720,9 @@ function digger(){
   const h32=w=>{let h=0;for(let i=0;i<w.length;i++)h=Math.imul(h,31)+(w.charCodeAt(i)&255)|0;return h};
   async function each(have,packs,f){const jobs=have.map(k=>txt.get(k)||(txt.set(k,un(packs[k]).then(smooth).catch(()=>null)),txt.get(k)));for(let i=0;i<have.length;i++){const x=await jobs[i];if(x)f(x,have[i]);else{txt.delete(have[i]);postMessage({bad:have[i]})}}}
   const words=(b,f)=>{let h=0,on=false;for(let i=0;i<b.length;i++){const c=b[i];if(c===32||c===1){if(on)f(h,i);h=0;on=false;if(c===1)f(null,i)}else{h=Math.imul(h,31)+c|0;on=true}}};
-  onmessage=async e=>{const {no,q,page,fix,extra,have,packs,per,index}=e.data;base=e.data.base;try{const got=new Set(have);
+  onmessage=async e=>{const {no,q,page,fix,say,extra,have,packs,per,index}=e.data;base=e.data.base;try{const got=new Set(have);
+    if(say){const by=new Map(),out=[];for(const i of say){const k=Math.floor(i/per);by.has(k)?by.get(k).push(i):by.set(k,[i])}
+      await Promise.all([...by].map(async([k,is])=>{try{const t=new TextDecoder().decode(await un(packs[k])).split("\u0001");for(const i of is)out.push([i,quoteOf(t[i%per],q,norm)])}catch(x){}}));return postMessage({no,done:true,said:out})}
     if(!ix){const t=new TextDecoder().decode(await un(index)).split('\n'),by=t[1].split('\t').map(norm);ix=t.slice(3).map(r=>{const x=r.split('\t');return[norm(x[1]),by[x[2]]]})}
     if(page!=null){ // the three-word runs of a photographed page
       const w=page.split(' '),g=new Map();for(let i=2;i<w.length;i++)g.set(Math.imul(Math.imul(h32(w[i-2]),31)+h32(w[i-1])|0,31)+h32(w[i])|0,-1);let best=-1,top=0;
@@ -732,7 +745,7 @@ function digger(){
 }
 let dig=null,digNo=0,digEnd=0;const asks=new Map();
 function ask(o,f){if(!far.have.size)return f({done:true,hits:[],best:-1});clearTimeout(digEnd);
-  if(!dig)try{dig=new Worker(URL.createObjectURL(new Blob(['('+digger+')()'],{type:'text/javascript'})));const fail=()=>{const a=[...asks.values()];asks.clear();dig=null;for(const g of a)g({done:true,hits:[],best:-1})};
+  if(!dig)try{dig=new Worker(URL.createObjectURL(new Blob([quoteOf+';('+digger+')()'],{type:'text/javascript'})));const fail=()=>{const a=[...asks.values()];asks.clear();dig=null;for(const g of a)g({done:true,hits:[],best:-1})};
     dig.onerror=fail;dig.onmessage=e=>{if(e.data.bad!=null){pack(e.data.bad).catch(()=>{});return}const g=asks.get(e.data.no);if(!g)return;if(e.data.done)asks.delete(e.data.no);if(e.data.error)slip('search '+e.data.error);g(e.data)}}catch(e){dig=null;return f({done:true,hits:[],best:-1})}
   const no=++digNo;asks.set(no,f);dig.postMessage({no,have:[...far.have].sort((a,b)=>a-b),packs:PACKS.packs,per:PACKS.per,index:PACKS.index,base:location.href.split(/[?#]/)[0],...o})}
 // Its memory is given back a little after you leave the page that searches.
@@ -741,11 +754,14 @@ function digRest(){clearTimeout(digEnd);if(dig)digEnd=setTimeout(()=>{if(dig&&!a
 let look4=0;
 function searchAll(q,box,most,then,again){const no=++look4,live=()=>no===look4&&box.isConnected,core=search(q,[...own(),...[...BASE.values()].filter(p=>p.far==null)]),n=norm(q);
   const titled=p=>{const [t,b]=plain(p);return t.includes(n)||b.includes(n)||n.split(' ').every(w=>(' '+t+' '+b).includes(' '+w))},at=new Map();for(const p of BASE.values())if(p.far!=null)at.set(p.far,p);
-  let shown=null;const put=ps=>{ps=ps.filter(Boolean);if(!live())return;if(!shown){if(!ps.length)return;shown=ps.slice(0,most);list(box,shown,most===Infinity?20:most)}else{const had=new Set(shown);for(const p of ps)if(!had.has(p)&&shown.length<most)shown.push(p);if(box.more)box.more()}};
+  const said=new Map(),step=most===Infinity?20:most;
+  // The line is known before a row appears, so rows never change their height.
+  const quote=ps=>new Promise(ok=>{const inside=ps.filter(p=>p&&!titled(p)&&!said.has(p)),away=[];for(const p of inside)p.raw!=null?said.set(p,quoteOf(p.raw,n,norm)):away.push(p);if(!away.length)return ok();ask({say:away.map(p=>p.far),q:n},m=>{for(const [i,t] of m.said||[])said.set(at.get(i),t);ok()})});
+  let shown=null;const put=ps=>{ps=ps.filter(Boolean);if(!live())return;if(!shown){if(!ps.length)return;shown=ps.slice(0,most);list(box,shown,step,false,{said,quote})}else{const had=new Set(shown);for(const p of ps)if(!had.has(p)&&shown.length<most)shown.push(p);if(box.more)box.more()}};
   const rest=core.filter(p=>!titled(p)),exact=rest.filter(p=>(' '+plain(p)[2]).includes(' '+n));let first=true;
-  ask({q:n},m=>{if(!live())return;const ps=(m.hits||[]).map(h=>at.get(h[1]));
+  ask({q:n},async m=>{if(!live())return;const ps=(m.hits||[]).map(h=>at.get(h[1]));
     if(first){first=false;const a=core.filter(titled),b=[...a,...ps],rank=p=>{const [t,y]=plain(p);return t===n?0:t.startsWith(n)?1:y.includes(n)?2:3};put(b.sort((x,y)=>rank(x)-rank(y)));if(!m.done){if(!shown)then('looking');return}m={done:true,hits:[]}}
-    if(m.done){{const h=m.hits||[],sure=h.filter(x=>x[0]>=5).map(x=>at.get(x[1]));put([...exact,...sure]);if(!shown)put([...rest,...h.map(x=>at.get(x[1]))])}if(shown||again)return then(shown?'found':'none');
+    if(m.done){{const h=m.hits||[],sure=h.filter(x=>x[0]>=5).map(x=>at.get(x[1])),lines=[...exact,...sure],loose=lines.length||shown?lines:[...new Set([...rest,...h.map(x=>at.get(x[1]))])];await quote(loose.slice(0,step));if(!live())return;put(loose)}if(shown||again)return then(shown?'found':'none');
       // Nothing at all: perhaps one letter is wrong. The nearest known words are tried once.
       ask({fix:n,extra:[...own(),...[...BASE.values()].filter(p=>p.far==null)].map(p=>plain(p)[0]+' '+plain(p)[1]).join(' ')},x=>{if(!live())return;x.fixed&&x.fixed!==n?searchAll(x.fixed,box,most,then,true):then('none')})}})}
 const own=()=>mine().map(m=>({id:m.id,title:m.title,by:m.by,from:'',raw:m.text,text:stanzas(m.text),mine:true,kind:m.kind||'mine'}));
@@ -838,7 +854,9 @@ function show(v){
 let deck=[],shown=[];
 function deal(){const last=store.get('last',{}),early=Object.keys(last).length<12; // the first rides are from the hand-picked poems
   // Unread poems first. The ones chosen by hand, and your own, come up a little more often.
-  deck=all().map(p=>({id:p.id,k:(last[p.id]||0)+Math.random()*(p.mine?.05:p.pick?(early?1e-7:.1):p.far==null?.2:1+(9-p.rk)**2*.35)})).sort((a,b)=>a.k-b.k).map(d=>d.id)}
+  // A poet with very many poems does not fill every ride, and today's poems come by now and then.
+  const many=new Map();for(const p of BASE.values())if(p.far==null)many.set(p.by,(many.get(p.by)||0)+1);
+  deck=all().map(p=>({id:p.id,k:(last[p.id]||0)+Math.random()*(p.mine?.05:p.pick?(early?1e-7:.1):p.far==null?.2*Math.max(1,Math.sqrt(many.get(p.by)/15)):p.by==='Dave Bonta'?5:1+(9-p.rk)**2*.35)})).sort((a,b)=>a.k-b.k).map(d=>d.id)}
 function program(n,from,flt){if(!deck.length)deal();
   const texts=new Map(all().map(p=>[p.id,p])),ok=allow(from,flt),pool=deck.map(id=>texts.get(id)).filter(p=>p&&ok(p));
   const out=[],poets=new Set();let left=n;
@@ -1003,15 +1021,15 @@ $('navColl').onclick=()=>{if(view!=='collection')go({v:'collection'})};
 /* ---------- lists ---------- */
 const open=p=>go({v:'read',set:[p.id],i:0,pos:-1});
 const item=(p,sides)=>row0(p,sides);
-function row0(p,sides=[],bare){
-  const li=el('li',null,'split'),b=el('button',p.title,'row');if(p.by&&!bare)b.append(el('small',p.by));b.onclick=()=>open(p);li.append(b);
+function row0(p,sides=[],bare,line){
+  const li=el('li',null,'split'),b=el('button',p.title,'row');if(p.by&&!bare)b.append(el('small',p.by));if(line)b.append(el('small','\u201c'+line+'\u201d'));b.onclick=()=>open(p);li.append(b);
   for(const [t,act] of sides){const e=el('button',t,'side');e.setAttribute('aria-label',t+' '+p.title);e.onclick=()=>act(e,li);li.append(e)}
   return li;
 }
 const saver=p=>p.mine?[]:[[isKept(p.id)?'saved':'save',e=>{toggleKeep(p.id);e.textContent=isKept(p.id)?'saved':'save'}]];
-function list(box,ps,step=12,bare=false){const item=(p,s)=>row0(p,s,bare);
+function list(box,ps,step=12,bare=false,lines){const item=(p,s)=>row0(p,s,bare,lines&&lines.said.get(p));
   box.textContent='';const ul=el('ul');box.append(ul);let n=0;const more=el('button','show more','row');more.style.textDecoration='underline';
-  const add=()=>{for(const p of ps.slice(n,n+step))ul.append(item(p,saver(p)));n+=step;more.hidden=n>=ps.length};more.onclick=add;add();box.append(more);box.more=()=>{if(ul.children.length<step){for(const p of ps.slice(ul.children.length,step))ul.append(item(p,saver(p)))}more.hidden=n>=ps.length};
+  const add=()=>{for(const p of ps.slice(n,n+step))ul.append(item(p,saver(p)));n+=step;more.hidden=n>=ps.length};more.onclick=lines?async()=>{more.disabled=true;await lines.quote(ps.slice(n,n+step));more.disabled=false;add()}:add;add();box.append(more);box.more=()=>{if(ul.children.length<step){for(const p of ps.slice(ul.children.length,step))ul.append(item(p,saver(p)))}more.hidden=n>=ps.length};
 }
 
 /* ---------- library: everything that comes with the app ---------- */
@@ -1347,6 +1365,8 @@ function fitAll(){
   pages=pages.flatMap(x=>{if(!x.a||!tall(x.a))return[x];const out=[];let g=[];for(const l of x.a){if(g.length&&tall([...g,l])){out.push(card(g));g=[]}g.push(l)}out.push(card(g));return out});
   box.textContent='';pages.z=z;
 }
+// One quiet line at the bottom of the first page: how to mark, then what a mark can do. Gone once both are known.
+function hint(){const h=$('hint'),any=marks().length>0;h.textContent=any?'tap a mark for more':'hold a line to mark it';h.hidden=pg===pages.length-1||pg>0||cur.i>0||any&&(store.get('tapped',0)||!$('page').querySelector('.mk'));$('prevB').hidden=!h.hidden}
 function draw(){
   const box=$('page'),d=pages[pg].make();box.textContent='';box.append(d);if(d._fit)d._fit.style.fontSize=pages.z+'px';
   paintMarks();
@@ -1354,7 +1374,7 @@ function draw(){
   $('where').textContent='page '+(pg+1)+' of '+pages.length+(end&&pages.length>1?' (last page)':'');
   $('which').textContent=n>1?'poem '+(cur.i+1)+' of '+n:'';
   $('prevB').textContent=pg?'← back':'← previous poem';$('prevB').style.visibility=pg||cur.i?'':'hidden';
-  $('hint').hidden=end||pg>0||cur.i>0||marks().length>0;$('prevB').hidden=!$('hint').hidden;
+  hint();
   const b=$('nextB');b.textContent='';
   if(!end)b.append('next page →');
   else if(cur.i<n-1){
@@ -1398,7 +1418,7 @@ function stretchTo(k){const ys=[...new Set(spans().map(x=>x.dataset.k))],a=ys.in
 // The line nearest to the finger, so gaps between lines do not matter.
 function lineAt(x,y){let best=null,far=1e9;for(const e of spans())for(const r of e.getClientRects()){const d=Math.max(r.top-y,y-r.bottom,0)*4+Math.max(r.left-x,x-r.right,0);if(d<far){far=d;best=e}}return best}
 function letGo(e){if(!hold)return;const h=hold;hold=null;clearTimeout(h.timer);clearTimeout(h.hint);for(const y of $('page').querySelectorAll('.press'))y.classList.remove('press');
-  if(!h.on)return;heldAt=Date.now();$('hint').hidden=true;$('prevB').hidden=false;
+  if(!h.on)return;heldAt=Date.now();if(cur)hint();
   // A new mark is simply made. The menu comes with a tap on a mark, or when the held line was marked already.
   const y=spans().find(x=>x.dataset.k===h.k),old=new Set(h.was.map(m=>m.id+m.k));if(cur&&y&&!marks().some(m=>!old.has(m.id+m.k)))markMenu(y)}
 $('page').addEventListener('pointerdown',e=>{if(!e.isPrimary)return letGo();const y=e.target.closest('[data-k]');if(!y||e.button||shut)return;
@@ -1414,7 +1434,7 @@ $('page').addEventListener('contextmenu',e=>e.preventDefault());
 function runs(p,live){const pt=parts(p),ks=[...pt.keys()],ms=marks().filter(m=>m.id===p.id&&(!live||pt.get(m.k)===m.t)),out=[];ms.map(m=>[ks.indexOf(m.k),m]).sort((a,b)=>a[0]-b[0]).forEach(([i,m])=>{const l=out[out.length-1];if(l&&i>0&&l.end===i-1){l.ms.push(m);l.end=i;l.d=Math.max(l.d,m.d)}else out.push({p,ms:[m],end:i,d:m.d})});return out}
 function unmark(ms){const gone=new Set(ms.map(m=>m.id+m.k));store.set('marks',marks().filter(m=>!gone.has(m.id+m.k)))}
 let tt;function toast(text,undo){const was=$('toast');if(was)was.remove();clearTimeout(tt);const t=el('div'),b=el('button','undo');t.id='toast';t.setAttribute('role','status');t.append(el('span',text));if(undo){t.classList.add('fades');b.onclick=()=>{t.remove();undo()};t.append(b)}else t.style.padding='12px 20px';document.body.append(t);tt=setTimeout(()=>t.remove(),undo?LEAVE:4000)}
-function markMenu(y){const run=runs(cur.p,true).find(r=>r.ms.some(m=>m.k===y.dataset.k));if(!run)return;
+function markMenu(y){const run=runs(cur.p,true).find(r=>r.ms.some(m=>m.k===y.dataset.k));if(!run)return;store.set('tapped',1);hint();
   const ks=new Set(run.ms.map(m=>m.k)),rs=spans().filter(x=>ks.has(x.dataset.k)).map(x=>x.getBoundingClientRect()),r={left:Math.min(...rs.map(x=>x.left)),right:Math.max(...rs.map(x=>x.right)),top:Math.min(...rs.map(x=>x.top)),bottom:Math.max(...rs.map(x=>x.bottom))};r.width=r.right-r.left;
   const p=cur.p,again=()=>{if(cur&&cur.p.id===p.id)paintMarks()};
   popup(r,[['copy',0,()=>{const t=run.ms.map(m=>m.t).join('\n')+'\n\n'+p.title+(p.by?', '+p.by:'');Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>toast('Copied'),()=>toast('This window does not allow copying'))}],
@@ -1537,7 +1557,7 @@ async function facts(){
   let size='unknown';try{size=Math.round((await navigator.storage.estimate()).usage/1048576)+' MB'}catch(e){}
   const c=getComputedStyle(document.documentElement),e=store.get('errs',[]);
   return [['version',ver],['screen',innerWidth+' × '+innerHeight+', '+devicePixelRatio+'x'],['opened as',matchMedia('(display-mode:standalone)').matches||navigator.standalone?'an app':'a page in a browser'],['network',navigator.onLine?'on':'off'],
-    ['poems',all().length+' to read, '+store.get('kept',[]).length+' saved, '+mine().length+' of mine'],['reading',look.mode+', '+look.face+', size '+({16:'small',23:'large',29:'xl'}[look.size]||'normal')+', '+(look.dark?'dark':'light')],['storage',size],['browser',navigator.userAgent],['errors',e.length?e.join('; '):'none']]}
+    ['poems',all().length.toLocaleString('en-US')+' to read, '+store.get('kept',[]).length+' saved, '+mine().length+' added'],['reading',look.mode+', '+look.face+', size '+({16:'small',23:'large',29:'xl'}[look.size]||'normal')+', '+(look.dark?'dark':'light')],['storage',size],['browser',navigator.userAgent],['errors',e.length?e.join('; '):'none']]}
 async function dev(){
   show('dev');$('devMsg').textContent='';$('devMsg').hidden=true;$('devNew').hidden=$('devFull').hidden=!!testing;$('devOut').hidden=!testing;
   $('devWhat').textContent=testing?'You are in the test copy. The red line at the top shows it. Your own poems are safe.':'Your own poems stay as they are. Closing the app ends the test.';
