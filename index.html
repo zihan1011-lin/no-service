@@ -175,7 +175,7 @@ html.testing body::before{content:"";position:fixed;z-index:30;top:var(--top);le
 .head p{margin-top:12px}
 .verse p{font-size:var(--z);font-weight:var(--w);line-height:var(--l);letter-spacing:-.015em;text-wrap:balance;overflow-wrap:break-word}
 .verse p.prose{text-wrap:pretty}
-.verse p.gap{margin-top:calc(var(--z)*.42)}
+.verse p.turn{line-height:1.16;padding-block:calc(var(--z)*.15)}
 .verse p.st{margin-top:calc(var(--z)*1.15)}
 .verse p.num{color:var(--soft)}
 #page>div.one{display:flex;flex-direction:column;justify-content:center}
@@ -702,10 +702,10 @@ async function sweep(){try{const ids=new Set(mine().map(m=>'photo:'+m.id));for(c
 /* ---------- look ---------- */
 const DEF={size:0,wght:400,lead:1.32,dark:false,mode:'page',face:'sans',chunk:'phrase'};
 const FACES={sans:'"Inter Tight","Helvetica Neue",Helvetica,Arial,"PingFang SC","Noto Sans SC",sans-serif',book:'"Iowan Old Style","Palatino Linotype",Palatino,"Noto Serif",Georgia,"Songti SC",serif'};
-let look=Object.assign({},DEF,store.get('look6',{}));
+let look=Object.assign({},DEF,store.get('look6',{}));if(look.size===19)look.size=0;
 function setLook(o){Object.assign(look,o);store.set('look6',look);paint();if(cur)lay()}
 const OPTS={
-  oSize:['size',[['auto',0],['small',16],['medium',19],['large',23],['xl',29]]],
+  oSize:['size',[['small',16],['normal',0],['large',23],['xl',29]]],
   oWght:['wght',[['light',300],['regular',400],['medium',500]]],
   oLead:['lead',[['tight',1.18],['normal',1.32],['open',1.52]]],
   oFace:['face',[['plain','sans'],['serif','book']]],
@@ -1110,7 +1110,7 @@ function read(s){
 }
 function lay(){
   $('toLines').textContent=look.mode==='lines'?'page':'lines';
-  fitHead();pages=look.mode==='lines'?byLine():byPage();
+  fitHead();pages=look.mode==='lines'?byLine():byPage();if(look.mode==='lines')fitAll();
   pg=0;for(let k=0;k<pages.length;k++)if(pages[k].pos<=cur.pos)pg=k;
   draw();
 }
@@ -1121,18 +1121,20 @@ function heading(){const h=el('div',null,'head');h.append(el('div',cur.p.title,'
 function fitHead(){
   const box=$('page'),m=$('measure'),st=document.documentElement.style,h=heading();st.removeProperty('--t');m.textContent='';m.style.width=Math.min(608,box.clientWidth-32)+'px';m.append(h);
   const max=box.clientHeight*(look.mode==='lines'?.9:.5);let z=parseFloat(getComputedStyle(h.firstChild).fontSize);
+  if(h.firstChild.offsetHeight>z*3.5){z=Math.round(z*.64);st.setProperty('--t',z+'px')} // titles over three rows all share one smaller size
   while(z>18&&h.offsetHeight>max){z-=2;st.setProperty('--t',z+'px')}h.remove()}
+
+// Like a printed book: one size for every poem. It depends on the screen and on your choice under type, never on the poem.
+// At this size about 95 of 100 lines fit on a phone. The others turn over.
+const textSize=W=>Math.round(clamp(Math.floor(W*.0473),16,22)*({16:.88,23:1.24,29:1.5}[look.size]||1));
 
 // Whole pages like a book: stanzas stay together, and no line is left alone.
 function byPage(){
   const box=$('page').getBoundingClientRect(),W=Math.min(608,box.width-32),H=box.height,m=$('measure'),L=cur.lines;
-  const ratio=Math.max(...L.map(l=>wide(l.t,100,look.wght,-.015)))/100;
-  let z=look.size;
-  if(!z){z=Math.floor((W-2)/ratio*2)/2;z=z>=16?Math.min(z,innerWidth>600?26:22):19}
-  const wraps=ratio*z>W;
+  const z=textSize(W);
   const st=document.documentElement.style;st.setProperty('--z',z+'px');st.setProperty('--w',look.wght);st.setProperty('--l',look.lead);
   m.style.width=W+'px';m.textContent='';
-  const node=(l,t,first,start,from=0)=>{const e=el('p');e.append(...pieces(l,glue(t),from));const c=[];if(l.num)c.push('num');if(!start)c.push(first?'st':wraps?'gap':'');if(t.length>220)c.push('prose');e.className=c.join(' ').trim();return e};
+  const node=(l,t,first,start,from=0)=>{const e=el('p');e.append(...pieces(l,glue(t),from));const c=[];if(l.num)c.push('num');if(first&&!start)c.push('st');if(t.length>220)c.push('prose');else if(wide(t,z,look.wght,-.015)>W)c.push('turn');e.className=c.join(' ').trim();return e};
   const height=e=>{m.append(e);const h=e.getBoundingClientRect().height+parseFloat(getComputedStyle(e).marginTop);e.remove();return h};
   const h=heading();m.append(h);const headH=h.getBoundingClientRect().height;h.remove();
   const out=[];let page,used;
@@ -1172,9 +1174,9 @@ function byPage(){
   }
   const made=out.map(p=>({pos:p.pos,make(){const d=el('div',null,'verse');if(p.head)d.append(heading());p.nodes.forEach(e=>d.append(e));return d}}));
   // Set like a book of poems: lines keep a common left edge, and the block they make stands in the middle by its longest line.
-  // Every page of a poem shares that edge. A poem of one page also stands in the middle from top to bottom, a little high.
+  // Every page of a poem shares that edge, and every title starts at the same height.
   let ink=0;for(const x of made){const d=x.make();m.append(d);ink=Math.max(ink,inkOf(d));d.remove()}
-  for(const x of made){x.dx=Math.max(0,Math.floor((W-ink)/2));x.dy=made.length===1?Math.max(0,Math.floor((H-used)*.42)):0}
+  for(const x of made){x.dx=Math.max(0,Math.floor((W-ink)/2));x.dy=0}
   return made;
 }
 function inkOf(d){const r=document.createRange(),x0=d.getBoundingClientRect().left;let w=0;for(const e of d.querySelectorAll('p,.big')){r.selectNodeContents(e);for(const q of r.getClientRects())w=Math.max(w,q.right-x0)}return w}
@@ -1185,11 +1187,12 @@ function breaths(t){
   for(const w of tokens(t)){b+=w;if((b.length>30&&/[.!?;。！？；]["”’)]*\s*$/.test(b))||b.length>130){out.push(b.trim());b=''}}
   if(b.trim())out.push(b.trim());return out;
 }
+const card=a=>({pos:a[0].pos,a,picks:a.map(x=>x.pos),make(){
+    const d=el('div',null,'one'),w=el('div');for(const x of a){const q=el('p',null,'say'),y=el('span',x.t);y.dataset.k=x.pos;q.append(y);w.append(q)}d.append(w);d._fit=w;return d}});
 function byLine(){
   const out=[{pos:-1,make(){const d=el('div',null,'one');d.append(heading());return d}}];
   let g=[];const size=()=>g.reduce((n,x)=>n+x.t.length,0),how=look.chunk;
-  const flush=()=>{if(!g.length)return;const a=g;g=[];out.push({pos:a[0].pos,picks:a.map(x=>x.pos),make(){
-    const d=el('div',null,'one'),w=el('div');for(const x of a){const q=el('p',null,'say'),y=el('span',x.t);y.dataset.k=x.pos;q.append(y);w.append(q)}d.append(w);d._fit=w;return d}})};
+  const flush=()=>{if(!g.length)return;const a=g;g=[];out.push(card(a))};
   cur.lines.forEach((l,k)=>{if(l.num||l.first)flush();if(l.num)return;
     breaths(l.t).forEach((t,j)=>{
       // A phrase runs on until the poem itself pauses.
@@ -1199,17 +1202,19 @@ function byLine(){
     })});
   flush();return out;
 }
-// One size and one left edge for the whole poem, so turning a page never changes the voice. It is the largest size at which every page fits.
+// One size for every poem here too. What does not fit on a page goes on to the next one, instead of getting smaller.
 function fitAll(){
-  const box=$('page'),W=Math.min(608,box.clientWidth-32),H=box.clientHeight;let z=clamp(innerWidth*.105,26,60);
-  const words=cur.lines.flatMap(l=>l.num?[]:tokens(l.t).flatMap(w=>w.match(/[^—–-]+[—–-]*|[—–-]+/g)||[])),long=Math.max(...words.map(w=>wide(w.trim(),100,300,-.05)))/100;z=Math.max(14,Math.min(z,W/long*.98));
-  box.textContent='';const all=pages.map(x=>{const d=x.make();d.style.animation='none';return d});
-  for(const d of all)if(d._fit){box.append(d);const p=d._fit;p.style.fontSize=z+'px';if(p.offsetHeight>H){let lo=14,hi=z;for(let i=0;i<7;i++){const m=(lo+hi)/2;p.style.fontSize=m+'px';p.offsetHeight<=H?lo=m:hi=m}z=lo}d.remove()}
-  z=Math.floor(z);let ink=0;for(const d of all){box.append(d);if(d._fit)d._fit.style.fontSize=z+'px';ink=Math.max(ink,inkOf(d));d.remove()}
+  const box=$('page'),W=Math.min(608,box.clientWidth-32),H=box.clientHeight;let z=Math.floor(clamp(innerWidth*.1,30,56));
+  // Only a word wider than the screen, or one line taller than it, can make a poem smaller.
+  const words=cur.lines.flatMap(l=>l.num?[]:tokens(l.t).flatMap(w=>w.match(/[^—–-]+[—–-]*|[—–-]+/g)||[])),long=Math.max(...words.map(w=>wide(w.trim(),100,300,-.05)))/100;z=Math.max(14,Math.min(z,Math.floor(W/long*.98)));
+  box.textContent='';const tall=a=>{const d=card(a).make();d.style.animation='none';d._fit.style.fontSize=z+'px';box.append(d);const h=d._fit.offsetHeight;d.remove();return h>H};
+  while(z>14&&pages.some(x=>x.a&&x.a.some(l=>tall([l]))))z--;
+  pages=pages.flatMap(x=>{if(!x.a||!tall(x.a))return[x];const out=[];let g=[];for(const l of x.a){if(g.length&&tall([...g,l])){out.push(card(g));g=[]}g.push(l)}out.push(card(g));return out});
+  let ink=0;for(const x of pages){const d=x.make();d.style.animation='none';if(d._fit)d._fit.style.fontSize=z+'px';box.append(d);ink=Math.max(ink,inkOf(d));d.remove()}
   pages.z=z;pages.dx=Math.max(0,Math.floor((W-ink)/2));
 }
 function draw(){
-  if(look.mode==='lines'&&!pages.z)fitAll();const box=$('page'),d=pages[pg].make();box.textContent='';box.append(d);if(d._fit)d._fit.style.fontSize=pages.z+'px';
+  const box=$('page'),d=pages[pg].make();box.textContent='';box.append(d);if(d._fit)d._fit.style.fontSize=pages.z+'px';
   const P=pages[pg],dx=P.dx==null?pages.dx||0:P.dx;d.style.position='relative';d.style.left=dx+'px';d.style.top=(P.dy||0)+'px';paintMarks();
   const n=cur.set.length,end=pg===pages.length-1;
   $('where').textContent='page '+(pg+1)+' of '+pages.length+(end&&pages.length>1?' (last page)':'');
@@ -1394,7 +1399,7 @@ async function facts(){
   let size='unknown';try{size=Math.round((await navigator.storage.estimate()).usage/1048576)+' MB'}catch(e){}
   const c=getComputedStyle(document.documentElement),e=store.get('errs',[]);
   return [['version',ver],['screen',innerWidth+' × '+innerHeight+', '+devicePixelRatio+'x'],['opened as',matchMedia('(display-mode:standalone)').matches||navigator.standalone?'an app':'a page in a browser'],['network',navigator.onLine?'on':'off'],
-    ['poems',all().length+' to read, '+store.get('kept',[]).length+' saved, '+mine().length+' of mine'],['reading',look.mode+', '+look.face+', size '+(look.size||'auto')+', '+(look.dark?'dark':'light')],['storage',size],['browser',navigator.userAgent],['errors',e.length?e.join('; '):'none']]}
+    ['poems',all().length+' to read, '+store.get('kept',[]).length+' saved, '+mine().length+' of mine'],['reading',look.mode+', '+look.face+', size '+({16:'small',23:'large',29:'xl'}[look.size]||'normal')+', '+(look.dark?'dark':'light')],['storage',size],['browser',navigator.userAgent],['errors',e.length?e.join('; '):'none']]}
 async function dev(){
   show('dev');$('devMsg').textContent='';$('devMsg').hidden=true;$('devNew').hidden=$('devFull').hidden=!!testing;$('devOut').hidden=!testing;
   $('devWhat').textContent=testing?'You are in the test copy. The red line at the top shows it. Your own poems are safe.':'Your own poems stay as they are. Closing the app ends the test.';
