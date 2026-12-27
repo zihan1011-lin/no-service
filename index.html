@@ -71,6 +71,16 @@ main{max-width:640px;padding:calc(64px + var(--top)) var(--g) calc(32px + var(--
 #menu button svg{flex:none;width:18px;height:18px;opacity:0}
 #menu button[aria-selected=true] svg{opacity:1}
 #menu button:focus-visible,#menu button:hover,#menu button:active{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+#page{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mk{background:color-mix(in srgb,var(--ink) 17%,var(--bg));-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:.045em .12em;margin:0 -.12em;border-radius:.12em}
+.mk,[data-k]{transition:background .18s}
+.press{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+#menu.flat{display:flex;min-width:0;padding:4px;border-radius:999px;white-space:nowrap}
+#menu.flat button{width:auto;padding:0 18px;border-radius:999px;justify-content:center}
+#toast{position:fixed;z-index:19;left:50%;bottom:calc(126px + var(--bot));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px 4px 4px 20px;border-radius:999px;white-space:nowrap;background:var(--ink);color:var(--bg);animation:in .25s var(--out)}
+#toast button{min-height:44px;padding:0 16px;text-decoration:underline;text-underline-offset:4px;color:inherit}
+.quote b{display:block;font-weight:400;text-wrap:pretty}
+#hint{color:var(--soft);align-self:center}
 @keyframes pop{from{opacity:0;transform:scale(.6)}}
 @media(prefers-reduced-motion:reduce){#menu{animation:none}}
 #intro{max-width:21em;text-wrap:pretty}
@@ -274,7 +284,7 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
   <h1 class="vh" id="title" tabindex="-1"></h1>
   <div id="page"></div>
   <div id="measure" class="verse" aria-hidden="true"></div>
-  <footer id="foot"><div id="info"><span id="where"></span><span id="which"></span></div><div id="steps"><button id="prevB">back</button><button id="nextB"></button></div></footer>
+  <footer id="foot"><div id="info"><span id="where"></span><span id="which"></span></div><div id="steps"><button id="prevB">back</button><span id="hint" hidden>hold a line to mark it</span><button id="nextB"></button></div></footer>
 </main>
 
 <div id="type" role="dialog" aria-label="Type" hidden>
@@ -664,7 +674,7 @@ function back(){if(trail.length)spare++;route(trail.pop()||{v:'ride'})}
 addEventListener('popstate',()=>{if(spare){spare--;return}route(trail.pop()||{v:'ride'})});
 function route(s){here=s;({ride,library,collection,adding,write:()=>write(s.id),read:()=>read(s),end:()=>end(s.set),poster:()=>poster(s)}[s.v]||ride)()}
 function show(v){
-  view=v;for(const n of ['ride','collection','adding','library','write','read','end','poster'])$(n).hidden=n!==v;
+  if(shut)shut();{const t=$('toast');if(t)t.remove()}view=v;for(const n of ['ride','collection','adding','library','write','read','end','poster'])$(n).hidden=n!==v;
   $('homeBar').hidden=v==='read';$('navRide').hidden=$('navLib').hidden=$('navColl').hidden=$('tone').hidden=v==='poster';$('navClose').hidden=v!=='poster';$('type').hidden=true;
   document.documentElement.classList.toggle('fixed',v==='read'||v==='ride'&&matchMedia('(min-height:560px)').matches);
   for(const [n,on] of [['navRide',v==='ride'],['navLib',v==='library'],['navColl',v==='collection'||v==='write'||v==='adding']])on?$(n).setAttribute('aria-current','page'):$(n).removeAttribute('aria-current');
@@ -784,18 +794,21 @@ $('from').onchange=e=>{store.set('src',e.target.value);shown=[];drawRide()};
 /* Pop-up menu for every select, except on iPhone and iPad, which already have the real one. */
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
 let shut=null;
-function menu(s,keys){
-  if(shut)shut();const m=el('div'),r=s.getBoundingClientRect();m.id='menu';m.setAttribute('role','listbox');m.setAttribute('aria-label',s.getAttribute('aria-label')||'Choose');
-  const end=back=>{if(!shut)return;shut=null;m.remove();s.setAttribute('aria-expanded','false');removeEventListener('pointerdown',out,true);removeEventListener('resize',end0);removeEventListener('keydown',key,true);if(back)s.focus()},end0=()=>end(),out=e=>{if(!m.contains(e.target)){end();if(e.target.closest('.pop'))menu.skip=performance.now()}};
-  const key=e=>{const b=[...m.children],i=b.indexOf(document.activeElement),to={ArrowDown:Math.min(i+1,b.length-1),ArrowUp:Math.max(i-1,0),Home:0,End:b.length-1}[e.key];
-    if(to!=null){e.preventDefault();b[to].focus()}else if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();e.stopPropagation();end(true)}};
-  [...s.options].forEach((o,i)=>{const b=el('button');b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected',i===s.selectedIndex);
-    b.innerHTML='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.8l3.7 3.7L14.5 5"/></svg>';b.append(el('span',o.text));
-    b.onclick=()=>{const was=s.selectedIndex;s.selectedIndex=i;end(keys);if(i!==was)s.dispatchEvent(new Event('change',{bubbles:true}))};m.append(b)});
-  document.body.append(m);const w=m.offsetWidth,h=m.scrollHeight,under=innerHeight-r.bottom-20,over=r.top-20,down=under>=h||under>=over,H=Math.min(h,down?under:over),x=clamp(r.left-12,12,innerWidth-w-12);
+// items: [text, is it the current choice, what it does]
+function popup(r,items,{label='Choose',keys,back,over,pick=true}={}){ // pick: a list to choose from. Otherwise a row of actions, like the edit menu on iPhone.
+  if(shut)shut();const m=el('div');m.id='menu';m.setAttribute('role',pick?'listbox':'menu');m.setAttribute('aria-label',label);
+  const end=ret=>{if(shut!==end)return;shut=null;m.remove();removeEventListener('pointerdown',out,true);removeEventListener('resize',end0);removeEventListener('keydown',key,true);if(back)back(ret)},end0=()=>end(),out=e=>{if(!m.contains(e.target)){menu.skip=performance.now();end()}};
+  const key=e=>{const b=[...m.children],i=b.indexOf(document.activeElement),down=Math.min(i+1,b.length-1),up=Math.max(i-1,0),to={ArrowDown:down,ArrowRight:down,ArrowUp:up,ArrowLeft:up,Home:0,End:b.length-1}[e.key];
+    if(to!=null){e.preventDefault();e.stopPropagation();b[to].focus()}else if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();e.stopPropagation();end(true)}};
+  for(const [t,on,act] of items){const b=el('button');b.type='button';b.setAttribute('role',pick?'option':'menuitem');
+    if(pick){b.setAttribute('aria-selected',on);b.innerHTML='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.8l3.7 3.7L14.5 5"/></svg>'}
+    b.append(el('span',t));b.onclick=()=>{end(keys);act()};m.append(b)}
+  if(!pick)m.className='flat';document.body.append(m);const w=m.offsetWidth,h=m.scrollHeight,under=innerHeight-r.bottom-20,above=r.top-20,down=over?above<h:under>=h||under>=above,H=Math.min(h,down?under:above),x=clamp(pick?r.left-12:r.left+r.width/2-w/2,12,innerWidth-w-12);
   m.style.maxHeight=H+'px';m.style.left=x+'px';m.style.top=(down?r.bottom+4:r.top-H-4)+'px';m.style.transformOrigin=clamp(r.left+r.width/2-x,20,w-20)+'px '+(down?'0':'100%');
-  shut=end;s.setAttribute('aria-expanded','true');addEventListener('pointerdown',out,true);addEventListener('resize',end0);addEventListener('keydown',key,true);const at=m.children[s.selectedIndex]||m.firstChild;if(at)at.focus({focusVisible:!!keys,preventScroll:true});
+  shut=end;addEventListener('pointerdown',out,true);addEventListener('resize',end0);addEventListener('keydown',key,true);const at=m.querySelector('[aria-selected=true]')||m.firstChild;if(at)at.focus({focusVisible:!!keys,preventScroll:true});
 }
+function menu(s,keys){s.setAttribute('aria-expanded','true');
+  popup(s.getBoundingClientRect(),[...s.options].map((o,i)=>[o.text,i===s.selectedIndex,()=>{if(i!==s.selectedIndex){s.selectedIndex=i;s.dispatchEvent(new Event('change',{bubbles:true}))}}]),{label:s.getAttribute('aria-label')||'Choose',keys,back:ret=>{s.setAttribute('aria-expanded','false');if(ret)s.focus()}})}
 if(!ios)for(const s of document.querySelectorAll('select')){const w=el('span',null,'pop');s.before(w);w.append(s);s.setAttribute('aria-haspopup','listbox');
   w.onclick=e=>{e.preventDefault();if(performance.now()-(menu.skip||0)>400&&!s.hidden)menu(s)};
   s.onkeydown=e=>{if([' ','Enter','ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();e.stopPropagation();menu(s,true)}}}
@@ -843,7 +856,10 @@ function fillCollection(){
   for(const [head,ps] of [['Written by me',o.filter(p=>p.kind==='mine')],['From my books',o.filter(p=>p.kind==='book')],['From files',o.filter(p=>p.kind==='file')],['Saved',kept]]){
     if(!ps.length)continue;const s=el('section'),h=el('h2',head+' '),ul=el('ul');h.append(el('span',String(ps.length),'soft'));ul.style.marginTop='8px';
     for(const p of ps)ul.append(row(p));s.append(h,ul);box.append(s)}
-  $('msg').textContent=note||(o.length||kept.length?'':'Empty for now. Poems you save while reading, copy from a book, or write yourself will stay here.');note='';
+  const mr=[...new Set(marks().map(m=>m.id))].map(byId).filter(Boolean).flatMap(runs).sort((a,b)=>b.d-a.d);
+  if(mr.length){const s=el('section'),h=el('h2','Marked lines '),ul=el('ul'),more=el('button','show more','row');h.append(el('span',String(mr.length),'soft'));ul.style.marginTop='8px';more.style.textDecoration='underline';let n=0;
+    const add=()=>{for(const r of mr.slice(n,n+10))ul.append(markRow(r));n+=10;more.hidden=n>=mr.length};more.onclick=add;add();s.append(h,ul,more);box.append(s)}
+  $('msg').textContent=note||(o.length||kept.length||mr.length?'':'Empty for now. Poems you save, copy from a book, or write yourself will stay here, and so will the lines you mark. Hold a line while reading to mark it.');note='';
   $('backup').hidden=!o.length;
 }
 function row(p){return item(p,(p.mine?[['edit',()=>go({v:'write',id:p.id})]]:[]).concat([['remove',(e,li)=>remove(p,li)]]))}
@@ -996,10 +1012,10 @@ const tokens=t=>t.match(/[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]|
 
 function read(s){
   const set=(s.set||[]).filter(byId),i=clamp(s.i||0,0,set.length-1),p=byId(set[i]);if(!p)return ride();
-  cur={set,i,p,lines:flat(p),pos:s.pos==null?-1:s.pos,ride:!!s.ride};
+  cur={set,i,p,lines:flat(p),pos:s.pos==null?-1:s.pos,ride:!!s.ride};cur.parts=parts(p);if(p.mine)follow(p);
   show('read');$('title').textContent=p.title+(p.by?', '+p.by:'');
   const last=store.get('last',{});last[p.id]=Date.now();store.set('last',last);
-  keepLabel();lay();if(s.end){pg=pages.length-1;cur.pos=pages[pg].pos;draw()}awake(true);
+  keepLabel();lay();if(s.mark!=null){const f=pages.findIndex(x=>x.make().querySelector('[data-k="'+s.mark+'"]'));if(f>=0){pg=f;cur.pos=pages[f].pos}draw()}if(s.end){pg=pages.length-1;cur.pos=pages[pg].pos;draw()}awake(true);
 }
 function lay(){
   $('toLines').textContent=look.mode==='lines'?'page':'lines';
@@ -1019,7 +1035,7 @@ function byPage(){
   const wraps=ratio*z>W;
   const st=document.documentElement.style;st.setProperty('--z',z+'px');st.setProperty('--w',look.wght);st.setProperty('--l',look.lead);
   m.style.width=W+'px';m.textContent='';
-  const node=(l,t,first,start)=>{const e=el('p',glue(t));const c=[];if(l.num)c.push('num');if(!start)c.push(first?'st':wraps?'gap':'');if(t.length>220)c.push('prose');e.className=c.join(' ').trim();return e};
+  const node=(l,t,first,start,from=0)=>{const e=el('p');e.append(...pieces(l,glue(t),from));const c=[];if(l.num)c.push('num');if(!start)c.push(first?'st':wraps?'gap':'');if(t.length>220)c.push('prose');e.className=c.join(' ').trim();return e};
   const height=e=>{m.append(e);const h=e.getBoundingClientRect().height+parseFloat(getComputedStyle(e).marginTop);e.remove();return h};
   const h=heading();m.append(h);const headH=h.getBoundingClientRect().height;h.remove();
   const out=[];let page,used;
@@ -1041,11 +1057,12 @@ function byPage(){
       if(fit<2&&hs.length>1&&hs[0]<H*.5&&(!start||page.head))fit=0;
       if(!fit&&hs[0]>H*.5){ // a long paragraph: fill the page with as many words as fit
         const l=L[from],w=tokens(l.t);let a=0,first=l.first;
+        const off=[0];for(const x of w)off.push(off[off.length-1]+x.length);
         while(a<w.length){
           const s0=!page.nodes.length;let lo=0,hi=w.length-a;
           while(lo<hi){const mid=(lo+hi+1)>>1;height(node(l,w.slice(a,a+mid).join(''),first,s0))<=H-used?lo=mid:hi=mid-1}
           if(lo<Math.min(8,w.length-a)){if(s0&&!page.head)lo=Math.max(1,lo);else{open(from+a/1e5);continue}}
-          const e=node(l,w.slice(a,a+lo).join('').trim(),first,s0);put(e,height(e.cloneNode(true)));
+          const e=node(l,w.slice(a,a+lo).join('').trim(),first,s0,off[a]);put(e,height(e.cloneNode(true)));
           a+=lo;first=false;if(a<w.length)open(from+a/1e5);
         }
         from++;continue;
@@ -1069,7 +1086,7 @@ function byLine(){
   const out=[{pos:-1,make(){const d=el('div',null,'one');d.append(heading());return d}}];
   let g=[];const size=()=>g.reduce((n,x)=>n+x.t.length,0),how=look.chunk;
   const flush=()=>{if(!g.length)return;const a=g;g=[];out.push({pos:a[0].pos,picks:a.map(x=>x.pos),make(){
-    const d=el('div',null,'one'),w=el('div');for(const x of a)w.append(el('p',x.t,'say'));d.append(w);d._fit=w;return d}})};
+    const d=el('div',null,'one'),w=el('div');for(const x of a){const q=el('p',null,'say'),y=el('span',x.t);y.dataset.k=x.pos;q.append(y);w.append(q)}d.append(w);d._fit=w;return d}})};
   cur.lines.forEach((l,k)=>{if(l.num||l.first)flush();if(l.num)return;
     breaths(l.t).forEach((t,j)=>{
       // A phrase runs on until the poem itself pauses.
@@ -1086,11 +1103,12 @@ function fit(p){
   p.style.fontSize=Math.floor(lo)+'px';
 }
 function draw(){
-  const box=$('page'),d=pages[pg].make();box.textContent='';box.append(d);if(d._fit)fit(d._fit);
+  const box=$('page'),d=pages[pg].make();box.textContent='';box.append(d);if(d._fit)fit(d._fit);paintMarks();
   const n=cur.set.length,end=pg===pages.length-1;
   $('where').textContent='page '+(pg+1)+' of '+pages.length+(end&&pages.length>1?' (last page)':'');
   $('which').textContent=n>1?'poem '+(cur.i+1)+' of '+n:'';
   $('prevB').textContent=pg?'← back':'← previous poem';$('prevB').style.visibility=pg||cur.i?'':'hidden';
+  $('hint').hidden=end||pg>0||cur.i>0||marks().length>0;$('prevB').hidden=!$('hint').hidden;
   const b=$('nextB');b.textContent='';
   if(!end)b.append('next page →');
   else if(cur.i<n-1)b.append(el('span','next poem ','soft'),el('span',byId(cur.set[cur.i+1]).title+' →'));
@@ -1107,9 +1125,55 @@ function turn(by){
 /* Right side turns forward, a strip on the left turns back, swipes work too. */
 let x0=0,y0=0,swiped=0;
 $('page').addEventListener('touchstart',e=>{x0=e.changedTouches[0].clientX;y0=e.changedTouches[0].clientY},{passive:true});
-$('page').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;
+$('page').addEventListener('touchend',e=>{if(Date.now()-heldAt<600)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;
   if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){swiped=Date.now();turn(dx<0?1:-1)}},{passive:true});
-$('page').onclick=e=>{if(Date.now()-swiped<500)return;if(!$('type').hidden){$('type').hidden=true;return}turn(e.clientX<innerWidth*.28?-1:1)};
+$('page').onclick=e=>{if(Date.now()-swiped<500||Date.now()-heldAt<600||performance.now()-(menu.skip||0)<400)return;if(!$('type').hidden){$('type').hidden=true;return}const y=e.target.closest('.mk');if(y)return markMenu(y);turn(e.clientX<innerWidth*.28?-1:1)};
+/* Marks, like on a Kindle: hold a line, drag to take in more, tap a mark to undo it. A mark is one line of verse, or one sentence of prose. */
+const marks=()=>store.get('marks',[]);
+function parts(p){const m=new Map();flat(p).forEach((l,k)=>{if(!l.num)breaths(l.t).forEach((t,j)=>m.set(String(k+j/1e5),t))});return m}
+// After an edit, marks move along with their words.
+function follow(p){const pt=parts(p),ms=marks();let ch=0;for(const m of ms)if(m.id===p.id&&pt.get(m.k)!==m.t){const k=[...pt].filter(x=>x[1]===m.t&&!ms.some(n=>n.id===p.id&&n.k===x[0])).map(x=>x[0]).sort((a,b)=>Math.abs(a-m.k)-Math.abs(b-m.k))[0];if(k!=null){m.k=k;ch=1}}if(ch)store.set('marks',ms)}
+function pieces(l,t,from){
+  const k=cur.lines.indexOf(l);if(l.num)return[t];const out=[];let at=0,end=from+t.length;
+  breaths(l.t).forEach((b,j)=>{const s=l.t.indexOf(b,at),e=s+b.length;at=e;const a=Math.max(s,from),z=Math.min(e,end);if(z<=a)return;if(out.length)out.push(' ');const y=el('span',t.slice(a-from,z-from));y.dataset.k=k+j/1e5;out.push(y)});
+  return out.length?out:[t];
+}
+function paintMarks(){const on=new Set(marks().filter(m=>m.id===cur.p.id&&cur.parts.get(m.k)===m.t).map(m=>m.k));for(const y of $('page').querySelectorAll('[data-k]'))y.classList.toggle('mk',on.has(y.dataset.k))}
+/* A tap or a swipe always turns the page. Only a finger that rests still for a moment starts a mark. */
+let hold=null,heldAt=0;
+const spans=()=>[...$('page').querySelectorAll('[data-k]')];
+function stretchTo(k){const ys=[...new Set(spans().map(x=>x.dataset.k))],a=ys.indexOf(hold.k),b=ys.indexOf(k);if(b<0||hold.at===k)return;hold.at=k;
+  const has=new Set(hold.was.filter(m=>m.id===cur.p.id).map(m=>m.k)),d=Date.now();
+  store.set('marks',hold.was.concat(ys.slice(Math.min(a,b),Math.max(a,b)+1).filter(k=>!has.has(k)).map(k=>({id:cur.p.id,k,t:cur.parts.get(k),d}))));paintMarks()}
+// The line nearest to the finger, so gaps between lines do not matter.
+function lineAt(x,y){let best=null,far=1e9;for(const e of spans())for(const r of e.getClientRects()){const d=Math.max(r.top-y,y-r.bottom,0)*4+Math.max(r.left-x,x-r.right,0);if(d<far){far=d;best=e}}return best}
+function letGo(e){if(!hold)return;const h=hold;hold=null;clearTimeout(h.timer);clearTimeout(h.hint);for(const y of $('page').querySelectorAll('.press'))y.classList.remove('press');
+  if(!h.on)return;heldAt=Date.now();$('hint').hidden=true;$('prevB').hidden=false;const y=spans().find(x=>x.dataset.k===h.k);if(cur&&y)markMenu(y)}
+$('page').addEventListener('pointerdown',e=>{if(!e.isPrimary)return letGo();const y=e.target.closest('[data-k]');if(!y||e.button||shut)return;
+  const k=y.dataset.k,same=spans().filter(x=>x.dataset.k===k);hold={k,x:e.clientX,y:e.clientY,on:false,was:marks()};
+  hold.hint=setTimeout(()=>same.forEach(x=>x.classList.add('press')),110);
+  hold.timer=setTimeout(()=>{if(!hold||!cur)return;hold.on=true;same.forEach(x=>x.classList.remove('press'));stretchTo(k);try{navigator.vibrate&&navigator.vibrate(10)}catch(x){}},320)});
+addEventListener('pointermove',e=>{if(!hold)return;if(!hold.on){if(Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)letGo();return}
+  const y=lineAt(e.clientX,e.clientY);if(y)stretchTo(y.dataset.k)});
+for(const t of ['pointerup','pointercancel'])addEventListener(t,letGo);
+for(const t of ['pointerup','pointercancel'])addEventListener(t,letGo);
+$('page').addEventListener('contextmenu',e=>e.preventDefault());
+// Marks that sit next to each other in the poem belong together.
+function runs(p){const ks=[...parts(p).keys()],ms=marks().filter(m=>m.id===p.id),out=[];ms.map(m=>[ks.indexOf(m.k),m]).sort((a,b)=>a[0]-b[0]).forEach(([i,m])=>{const l=out[out.length-1];if(l&&i>0&&l.end===i-1){l.ms.push(m);l.end=i;l.d=Math.max(l.d,m.d)}else out.push({p,ms:[m],end:i,d:m.d})});return out}
+function unmark(ms){const gone=new Set(ms.map(m=>m.id+m.k));store.set('marks',marks().filter(m=>!gone.has(m.id+m.k)))}
+let tt;function toast(text,undo){const was=$('toast');if(was)was.remove();clearTimeout(tt);const t=el('div'),b=el('button','undo');t.id='toast';t.setAttribute('role','status');t.append(el('span',text));if(undo){b.onclick=()=>{t.remove();undo()};t.append(b)}else t.style.padding='12px 20px';document.body.append(t);tt=setTimeout(()=>t.remove(),5000)}
+function markMenu(y){const run=runs(cur.p).find(r=>r.ms.some(m=>m.k===y.dataset.k));if(!run)return;
+  const ks=new Set(run.ms.map(m=>m.k)),rs=spans().filter(x=>ks.has(x.dataset.k)).map(x=>x.getBoundingClientRect()),r={left:Math.min(...rs.map(x=>x.left)),right:Math.max(...rs.map(x=>x.right)),top:Math.min(...rs.map(x=>x.top)),bottom:Math.max(...rs.map(x=>x.bottom))};r.width=r.right-r.left;
+  const p=cur.p,again=()=>{if(cur&&cur.p.id===p.id)paintMarks()};
+  popup(r,[['copy',0,()=>{const t=run.ms.map(m=>m.t).join('\n')+'\n\n'+p.title+(p.by?', '+p.by:'');Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>toast('Copied'),()=>toast('This window does not allow copying'))}],
+    ['poster',0,()=>go({v:'poster',id:p.id,at:+run.ms[0].k,sel:run.ms.map(m=>+m.k)})],
+    ['remove',0,()=>{unmark(run.ms);again();toast('Mark removed',()=>{store.set('marks',marks().concat(run.ms));again()})}]],{label:'Marked line',pick:false,over:true})}
+function markRow(r){
+  const li=el('li',null,'split'),b=el('button',null,'row quote'),x=el('button','remove','side');for(const m of r.ms)b.append(el('b',m.t));b.append(el('small',r.p.title+(r.p.by?', '+r.p.by:'')));
+  b.onclick=()=>go({v:'read',set:[r.p.id],i:0,pos:Math.floor(+r.ms[0].k),mark:r.ms[0].k});x.setAttribute('aria-label','remove mark from '+r.p.title);
+  x.onclick=()=>{unmark(r.ms);const g=el('li',null,'split'),un=el('button','undo','side');g.append(el('p','Removed the mark','gone'),un);li.replaceWith(g);un.onclick=()=>{store.set('marks',marks().concat(r.ms));g.replaceWith(markRow(r))}};
+  li.append(b,x);return li;
+}
 $('nextB').onclick=()=>turn(1);$('prevB').onclick=()=>turn(-1);
 addEventListener('keydown',e=>{
   if(e.key==='Escape'){if(!$('type').hidden)$('type').hidden=true;else if(view==='read'||view==='poster')back();return}
@@ -1217,6 +1281,7 @@ const now=store.get('now',null);
   if(now&&now.v==='read'&&Array.isArray(now.set)&&now.set.some(byId))go(now);else route({v:'ride'});
 });
 sweep();
+{const ms=marks(),ok=ms.filter(m=>byId(m.id)||/^p/.test(m.id));if(ok.length<ms.length)store.set('marks',ok)} // marks of poems you deleted go too
 try{if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{offline=true;if(view==='ride')drawRide()})}}catch(e){}
 </script>
 </body>
