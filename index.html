@@ -153,6 +153,12 @@ details summary{min-height:44px;display:flex;align-items:center;justify-content:
 details summary::-webkit-details-marker{display:none}
 details[open] summary{color:var(--soft)}
 details .row{padding-left:16px}
+/* developer page */
+#dev section{margin-top:32px}#dev h2{margin-bottom:6px}
+#devInfo li{display:grid;grid-template-columns:104px 1fr;padding:5px 0}#devInfo span:last-child{overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+html.testing body::before{content:"";position:fixed;z-index:30;top:var(--top);left:0;right:0;height:3px;background:#d0391f;pointer-events:none}
+.sticks{outline:2px solid #d0391f!important;outline-offset:-1px}
+#edges{position:fixed;z-index:31;left:50%;transform:translateX(-50%);bottom:4px;padding:1px 8px;font-size:12px;background:#d0391f;color:#fff;pointer-events:none;white-space:nowrap}
 /* write */
 #write form{display:flex;flex-direction:column;min-height:calc(100svh - 100px)}
 #write input,#write textarea{width:100%;background:none;border:0;border-radius:0;outline-offset:4px;padding:8px 0}
@@ -303,6 +309,14 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
     <div class="keys" style="margin-top:14px;grid-template-columns:1fr 1fr"><button class="key" id="rePick">change lines</button><button class="key main" id="share">save the image</button></div>
     <p class="soft" id="pMsg" role="status" style="margin-top:10px"></p>
   </div>
+</main>
+
+<main id="dev" hidden>
+  <h1 class="big" tabindex="-1">Developer</h1>
+  <p id="devMsg" role="status" style="margin-top:12px"></p>
+  <section><h2>Test copy</h2><p class="soft" id="devWhat"></p><div class="stack"><button class="key" id="devNew">start as a new person</button><button class="key" id="devFull">start with a full collection</button><button class="key main" id="devOut" hidden>back to my own poems</button></div></section>
+  <section><h2>Layout</h2><div class="stack"><button class="key" id="devHard">read the hardest poems</button><button class="key" id="devEdge" aria-pressed="false"></button></div></section>
+  <section><h2>This phone</h2><ul id="devInfo"></ul><div class="stack"><button class="key" id="devCheck">check for a new version</button><button class="key" id="devCopy">copy this report</button></div></section>
 </main>
 
 <main id="read" hidden>
@@ -620,9 +634,12 @@ const LIBRARY=[["Spring Night","Sara Teasdale","Rivers to the Sea, 1915","The pa
 const $=id=>document.getElementById(id);
 // Falls back to memory where a browser blocks storage, so nothing stops working.
 const mem={};
+// Test copy, from the hidden developer page: other storage, so your own poems are never touched. It ends when the app is closed.
+let testing='';try{testing=sessionStorage.getItem('ns-test')||''}catch(e){}
+const NS=testing?'nst.':'ns.',DB=testing?'no-service-test':'no-service';
 const store={
-  get(k,d){if(k in mem)return JSON.parse(mem[k]);try{const v=JSON.parse(localStorage.getItem('ns.'+k));return v===null?d:v}catch(e){return d}},
-  set(k,v){const s=JSON.stringify(v);try{localStorage.setItem('ns.'+k,s);return true}catch(e){if(e.name==='QuotaExceededError')return false;mem[k]=s;return true}}
+  get(k,d){if(k in mem)return JSON.parse(mem[k]);try{const v=JSON.parse(localStorage.getItem(NS+k));return v===null?d:v}catch(e){return d}},
+  set(k,v){const s=JSON.stringify(v);try{localStorage.setItem(NS+k,s);return true}catch(e){if(e.name==='QuotaExceededError')return false;mem[k]=s;return true}}
 };
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -678,7 +695,7 @@ const ABOUT=[
 const about=k=>ABOUT[k][1].map(byId).filter(Boolean);
 
 /* ---------- photos live in the phone's own database, never anywhere else ---------- */
-function idb(mode,fn){return new Promise((ok,no)=>{const r=indexedDB.open('no-service',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>no(r.error);
+function idb(mode,fn){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>no(r.error);
   r.onsuccess=()=>{const d=r.result,t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}}})}
 async function sweep(){try{const ids=new Set(mine().map(m=>'photo:'+m.id));for(const k of await idb('readonly',s=>s.getAllKeys()))if(k==='poems'||(String(k).startsWith('photo:')&&!ids.has(k)))await idb('readwrite',s=>s.delete(k))}catch(e){}}
 
@@ -712,9 +729,9 @@ const trail=[];let here={v:'ride'},spare=0,view='',cur=null;
 function go(s){trail.push(here);if(spare)spare--;else try{history.pushState(null,'')}catch(e){}route(s)}
 function back(){if(trail.length)spare++;route(trail.pop()||{v:'ride'})}
 addEventListener('popstate',()=>{if(spare){spare--;return}route(trail.pop()||{v:'ride'})});
-function route(s){if(peeked){unpeek();if(s.v==='ride'&&view==='ride'){here=s;return}}here=s;({ride,library,collection,adding,write:()=>write(s.id),read:()=>read(s),end:()=>end(s.set),poster:()=>poster(s)}[s.v]||ride)()}
+function route(s){if(peeked){unpeek();if(s.v==='ride'&&view==='ride'){here=s;return}}here=s;({ride,library,collection,adding,dev,write:()=>write(s.id),read:()=>read(s),end:()=>end(s.set),poster:()=>poster(s)}[s.v]||ride)()}
 function show(v){
-  if(shut)shut();{const t=$('toast');if(t)t.remove()}view=v;for(const n of ['ride','collection','adding','library','write','read','end','poster'])$(n).hidden=n!==v;
+  if(shut)shut();{const t=$('toast');if(t)t.remove()}view=v;for(const n of ['ride','collection','adding','library','write','read','end','poster','dev'])$(n).hidden=n!==v;
   $('homeBar').hidden=v==='read';$('navRide').hidden=$('navLib').hidden=$('navColl').hidden=$('tone').hidden=v==='poster';$('navClose').hidden=v!=='poster';$('type').hidden=true;
   document.documentElement.classList.toggle('fixed',v==='read'||v==='ride'&&matchMedia('(min-height:560px) and (min-width:360px),(min-height:640px)').matches);
   for(const [n,on] of [['navRide',v==='ride'],['navLib',v==='library'],['navColl',v==='collection'||v==='write'||v==='adding']])on?$(n).setAttribute('aria-current','page'):$(n).removeAttribute('aria-current');
@@ -755,7 +772,7 @@ function sources(){const m=mine(),a=[['all','everything']];
 const source=()=>{const v=store.get('src','all');return sources().some(s=>s[0]===v)?v:'all'};
 const filter=()=>{const v=store.get('flt','any');return v==='new'?v:'any'};
 // A newer version is already on the phone. It is put in place on the home page, never in the middle of a poem or a draft.
-let newer=false;function renew(){if(newer&&view==='ride'&&!peeked&&!shut&&!held){newer=false;location.reload()}}
+let newer=false;function renew(){if(newer&&(view==='ride'||view==='dev')&&!peeked&&!shut&&!held){newer=false;location.reload()}}
 function ride(){if(newer)setTimeout(renew);if(!deck.length)deal();show('ride');shown=[];drawRide()}
 let offline=!location.protocol.startsWith('http');
 // The ride is packed ahead: it stays the same until you shuffle it, change it, or finish it.
@@ -880,7 +897,9 @@ if(!ios)for(const s of document.querySelectorAll('select')){const w=el('span',nu
   w.onclick=e=>{e.preventDefault();if(performance.now()-(menu.skip||0)>400&&!s.hidden)menu(s)};
   s.onkeydown=e=>{if([' ','Enter','ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();e.stopPropagation();menu(s,true)}}}
 $('start').onclick=()=>{if(shown.length)go({v:'read',set:shown.slice(),i:0,pos:-1,ride:true})};
-$('toHome').onclick=$('navRide').onclick=()=>{if(view!=='ride')go({v:'ride'})};
+$('navRide').onclick=()=>{if(view!=='ride')go({v:'ride'})};
+// Five quick taps on the name open the developer page.
+let taps=0,tapAt=0;$('toHome').onclick=()=>{const t=Date.now();taps=t-tapAt<600?taps+1:1;tapAt=t;if(taps===5){taps=0;if(view!=='dev')go({v:'dev'});return}if(view!=='ride'&&!(view==='dev'&&taps>1))go({v:'ride'})};
 $('navLib').onclick=()=>{if(view!=='library')go({v:'library'})};
 
 $('navColl').onclick=()=>{if(view!=='collection')go({v:'collection'})};
@@ -1086,7 +1105,7 @@ function read(s){
   const set=(s.set||[]).filter(byId),i=clamp(s.i||0,0,set.length-1),p=byId(set[i]);if(!p)return ride();
   cur={set,i,p,lines:flat(p),pos:s.pos==null?-1:s.pos,ride:!!s.ride};cur.parts=parts(p);if(p.mine)follow(p);
   show('read');$('title').textContent=p.title+(p.by?', '+p.by:'');
-  const last=store.get('last',{});last[p.id]=Date.now();store.set('last',last);
+  if(!s.dev){const last=store.get('last',{});last[p.id]=Date.now();store.set('last',last)}
   keepLabel();lay();if(s.mark!=null){const f=pages.findIndex(x=>x.make().querySelector('[data-k="'+s.mark+'"]'));if(f>=0){pg=f;cur.pos=pages[f].pos}draw()}if(s.end){pg=pages.length-1;cur.pos=pages[pg].pos;draw()}awake(true);
 }
 function lay(){
@@ -1206,7 +1225,7 @@ function draw(){
   }
   else b.append(cur.ride?'end of the ride →':'done');
   Object.assign(here,{v:'read',set:cur.set,i:cur.i,pos:cur.pos,ride:cur.ride,end:false});
-  store.set('now',here);
+  if(!here.dev)store.set('now',here);
 }
 function turn(by){
   const k=pg+by;
@@ -1366,13 +1385,63 @@ async function awake(on){
   else if(!on&&lock){lock.release();lock=null}}catch(e){}
 }
 
+/* ---------- developer page: tap the name five times ---------- */
+const slip=(m,l)=>{const a=store.get('errs',[]);a.push(new Date().toISOString().slice(0,16)+' '+String(m).slice(0,160)+(l?' line '+l:''));store.set('errs',a.slice(-10))};
+addEventListener('error',e=>{if(e.message)slip(e.message,e.lineno)});addEventListener('unhandledrejection',e=>slip(e.reason&&e.reason.message||e.reason));
+document.documentElement.classList.toggle('testing',!!testing);
+async function facts(){
+  let ver='not saved on this phone';try{const k=(await caches.keys()).filter(k=>/^no-service-[0-9a-f]{10}$/.test(k));if(k.length)ver=k.map(x=>x.slice(11)).join(', ')}catch(e){}
+  let size='unknown';try{size=Math.round((await navigator.storage.estimate()).usage/1048576)+' MB'}catch(e){}
+  const c=getComputedStyle(document.documentElement),e=store.get('errs',[]);
+  return [['version',ver],['screen',innerWidth+' × '+innerHeight+', '+devicePixelRatio+'x'],['opened as',matchMedia('(display-mode:standalone)').matches||navigator.standalone?'an app':'a page in a browser'],['network',navigator.onLine?'on':'off'],
+    ['poems',all().length+' to read, '+store.get('kept',[]).length+' saved, '+mine().length+' of mine'],['reading',look.mode+', '+look.face+', size '+(look.size||'auto')+', '+(look.dark?'dark':'light')],['storage',size],['browser',navigator.userAgent],['errors',e.length?e.join('; '):'none']]}
+async function dev(){
+  show('dev');$('devMsg').textContent='';$('devMsg').hidden=true;$('devNew').hidden=$('devFull').hidden=!!testing;$('devOut').hidden=!testing;
+  $('devWhat').textContent=testing?'You are in the test copy. The red line at the top shows it. Your own poems are safe.':'Your own poems stay as they are. Closing the app ends the test.';
+  edgeLabel();const f=await facts();$('devInfo').textContent='';for(const [k,v] of f){const li=el('li');li.append(el('span',k,'soft'),el('span',v));$('devInfo').append(li)}}
+const tell=t=>{$('devMsg').hidden=false;$('devMsg').textContent=t;scrollTo(0,0)};
+function wipeTest(){for(const k of Object.keys(localStorage))if(k.startsWith('nst.'))localStorage.removeItem(k);try{indexedDB.deleteDatabase('no-service-test')}catch(e){}}
+function enter(full){
+  try{wipeTest();sessionStorage.setItem('ns-test',full?'full':'new');const put=(k,v)=>localStorage.setItem('nst.'+k,JSON.stringify(v));
+    if(full){const a=[...BASE.keys()],t='A Very Long Title That Somebody Typed In By Hand and Did Not Want to Make Any Shorter, Not Even by One Word';put('kept',[...hard(),...a.filter((x,i)=>i%90===0)].slice(0,34));put('last',Object.fromEntries(a.slice(0,400).map((x,i)=>[x,Date.now()-i*6e4])));
+      put('mine',[{id:'ptest1',title:t,by:'Somebody with a Rather Long Name of Their Own',text:'Test line one,\nand a second test line that is long enough to turn over on a phone.\n\nLast test line.',kind:'mine'},{id:'ptest2',title:'Test',by:'',text:'Only one line',kind:'mine'},{id:'ptest3',title:'Test from a book',by:'Test',text:'One\nTwo\nThree',kind:'book'}])}
+  }catch(e){try{sessionStorage.removeItem('ns-test')}catch(x){}return tell('This browser does not let the app keep a test copy.')}
+  location.reload()}
+$('devNew').onclick=()=>enter(false);$('devFull').onclick=()=>enter(true);
+$('devOut').onclick=()=>{sessionStorage.removeItem('ns-test');wipeTest();location.reload()};
+// The poems most likely to break the layout: longest title, longest word, longest line, longest poem, shortest poem.
+function hard(){const a=[...BASE.values()],top=f=>a.reduce((x,y)=>f(y)>f(x)?y:x).id,L=p=>flat(p).map(l=>l.t.length),W=p=>Math.max(...p.title.split(/\s/).map(w=>w.length));
+  return [...new Set([top(p=>-L(p).reduce((x,y)=>x+y,0)),top(p=>p.title.length),top(W),top(p=>Math.max(...L(p))),top(p=>L(p).length)])]}
+$('devHard').onclick=()=>go({v:'read',set:hard(),i:0,pos:-1,dev:true});
+$('devCheck').onclick=async()=>{tell('Looking.');try{
+    const r=await fetch('sw.js?'+Date.now(),{cache:'no-store'}),m=r.ok&&(await r.text()).match(/no-service-[0-9a-f]{10}/);if(!m)throw 0;
+    if((await caches.keys()).includes(m[0]))return tell('This is the newest version.');
+    const g=await navigator.serviceWorker.getRegistration();if(!g)throw 0;tell('There is a new version. The app opens it by itself in a moment.');await g.update()
+  }catch(e){tell('Could not check. It needs a network and the website, not a private link.')}};
+$('devCopy').onclick=async()=>{const t=(await facts()).map(x=>x.join(': ')).join('\n');try{await navigator.clipboard.writeText(t);tell('Copied. Paste it wherever you report the problem.')}catch(e){tell('Could not copy. Hold the text under This phone to select it.')}};
+/* Red outlines around text that leaves its box or the screen, on every page, while this is on. */
+let edging=0;function edgeLabel(){$('devEdge').textContent='outline text that sticks out: '+(edging?'on':'off');$('devEdge').setAttribute('aria-pressed',!!edging)}
+function edges(){
+  const g=document.createRange(),w=document.documentElement.clientWidth,out=new Set(),root=peeked?$('peek'):document.body,tw=document.createTreeWalker(root,4);let x;
+  while(x=tw.nextNode()){const e=x.parentElement;if(!x.data.trim()||e.closest('script,style,select,.vh,#measure,#edges,[hidden]')||(e.offsetParent===null&&!e.closest('.bar,#foot,#type,#menu,#peek[open],.pickbar')))continue;
+    const s=getComputedStyle(e);if(s.visibility==='hidden')continue;const lh=parseFloat(s.lineHeight)||0;g.selectNodeContents(x);
+    for(const c of g.getClientRects()){if(c.width<1)continue;const o=lh?Math.max(0,(c.height-lh)/2):0,T=c.top+o,B=c.bottom-o;let bad=c.left<-1||c.right>w+1;
+      for(let a=e;!bad&&a&&a!==document.body;a=a.parentElement){if(/auto|scroll/.test(getComputedStyle(a).overflowY))break;
+        if(a.matches('#foot,.bar,#page,button,.key,#peekTop,#dock,.opt,.keys')){const b=a.getBoundingClientRect();bad=T<b.top-4||B>b.bottom+4||c.left<b.left-2||c.right>b.right+2}}
+      if(bad)out.add(e)}}
+  for(const e of document.querySelectorAll('.sticks'))if(!out.has(e))e.classList.remove('sticks');for(const e of out)e.classList.add('sticks');
+  let n=$('edges');if(!n){n=el('div');n.id='edges'}root.append(n);n.textContent=out.size?out.size+' sticking out':'nothing sticks out'}
+function edgeOn(on){clearInterval(edging);edging=on?setInterval(edges,700):0;try{on?sessionStorage.setItem('ns-edge','1'):sessionStorage.removeItem('ns-edge')}catch(e){}
+  if(on)edges();else{document.querySelectorAll('.sticks').forEach(e=>e.classList.remove('sticks'));if($('edges'))$('edges').remove()}edgeLabel()}
+$('devEdge').onclick=()=>edgeOn(!edging);
+
 /* ---------- start, returning to the page you were on ---------- */
 paint();
 const now=store.get('now',null);
 (document.fonts&&document.fonts.load?document.fonts.load('300 40px "Inter Tight"').catch(()=>{}):Promise.resolve()).then(()=>{
   if(now&&now.v==='read'&&Array.isArray(now.set)&&now.set.some(byId))go(now);else route({v:'ride'});
 });
-sweep();
+sweep();try{if(sessionStorage.getItem('ns-edge'))edgeOn(true)}catch(e){}
 {const ms=marks(),ok=ms.filter(m=>byId(m.id)||/^p/.test(m.id));if(ok.length<ms.length)store.set('marks',ok)} // marks of poems you deleted go too
 try{if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').then(r=>{let t=Date.now();addEventListener('visibilitychange',()=>{if(document.hidden)return;renew();if(Date.now()-t>60000){t=Date.now();r.update().catch(()=>{})}})}).catch(()=>{});
   navigator.serviceWorker.addEventListener('message',e=>{if(e.data!=='new version')return;if(e.ports[0])e.ports[0].postMessage('ok');newer=true;renew()});navigator.serviceWorker.ready.then(()=>{offline=true;if(view==='ride')drawRide()})}}catch(e){}
