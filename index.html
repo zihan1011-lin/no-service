@@ -1172,14 +1172,9 @@ function byPage(){
     }
     k=n;
   }
-  const made=out.map(p=>({pos:p.pos,make(){const d=el('div',null,'verse');if(p.head)d.append(heading());p.nodes.forEach(e=>d.append(e));return d}}));
-  // Set like a book of poems: lines keep a common left edge, and the block they make stands in the middle by its longest line.
-  // Every page of a poem shares that edge, and every title starts at the same height.
-  let ink=0;for(const x of made){const d=x.make();m.append(d);ink=Math.max(ink,inkOf(d));d.remove()}
-  for(const x of made){x.dx=Math.max(0,Math.floor((W-ink)/2));x.dy=0}
-  return made;
+  // Every poem and every page starts on the same left line as the buttons above and below, and every title at the same height.
+  return out.map(p=>({pos:p.pos,make(){const d=el('div',null,'verse');if(p.head)d.append(heading());p.nodes.forEach(e=>d.append(e));return d}}));
 }
-function inkOf(d){const r=document.createRange(),x0=d.getBoundingClientRect().left;let w=0;for(const e of d.querySelectorAll('p,.big')){r.selectNodeContents(e);for(const q of r.getClientRects())w=Math.max(w,q.right-x0)}return w}
 // One line at a time, as large as the screen allows.
 function breaths(t){
   if(t.length<=150)return[t];
@@ -1210,12 +1205,11 @@ function fitAll(){
   box.textContent='';const tall=a=>{const d=card(a).make();d.style.animation='none';d._fit.style.fontSize=z+'px';box.append(d);const h=d._fit.offsetHeight;d.remove();return h>H};
   while(z>14&&pages.some(x=>x.a&&x.a.some(l=>tall([l]))))z--;
   pages=pages.flatMap(x=>{if(!x.a||!tall(x.a))return[x];const out=[];let g=[];for(const l of x.a){if(g.length&&tall([...g,l])){out.push(card(g));g=[]}g.push(l)}out.push(card(g));return out});
-  let ink=0;for(const x of pages){const d=x.make();d.style.animation='none';if(d._fit)d._fit.style.fontSize=z+'px';box.append(d);ink=Math.max(ink,inkOf(d));d.remove()}
-  pages.z=z;pages.dx=Math.max(0,Math.floor((W-ink)/2));
+  box.textContent='';pages.z=z;
 }
 function draw(){
   const box=$('page'),d=pages[pg].make();box.textContent='';box.append(d);if(d._fit)d._fit.style.fontSize=pages.z+'px';
-  const P=pages[pg],dx=P.dx==null?pages.dx||0:P.dx;d.style.position='relative';d.style.left=dx+'px';d.style.top=(P.dy||0)+'px';paintMarks();
+  paintMarks();
   const n=cur.set.length,end=pg===pages.length-1;
   $('where').textContent='page '+(pg+1)+' of '+pages.length+(end&&pages.length>1?' (last page)':'');
   $('which').textContent=n>1?'poem '+(cur.i+1)+' of '+n:'';

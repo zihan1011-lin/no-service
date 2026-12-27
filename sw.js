@@ -1,5 +1,5 @@
 // Everything is stored on the first visit; after that the app never needs a network.
-const CACHE='no-service-6b4f7db2ff';
+const CACHE='no-service-95f6aeef7e';
 const FILES=['index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 // 'reload' goes past the browser's own copy. Without it an old page could be saved as the new version.
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
