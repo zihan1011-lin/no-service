@@ -1,3 +1,10 @@
+Poems
+
+Poems by Dave Bonta: from Via Negativa, https://www.vianegativa.us/ , Creative Commons Attribution-ShareAlike 3.0 United States, https://creativecommons.org/licenses/by-sa/3.0/us/ . Taken over with their line breaks; pictures, notes and the diary pages behind the erasure poems were left out, and quotation marks were made uniform. The copies in this app are under the same licence.
+All other poems: old books that are in the public domain in the United States. Texts by way of Project Gutenberg, PoeTree (https://zenodo.org/records/17414036) and the laurel-corpus.
+
+----
+
 glassy-liquid, https://github.com/9und30/glassy-liquid (slider spring motion, adapted)
 
 MIT License
