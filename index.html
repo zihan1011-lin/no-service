@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>no service</title>
-<meta name="claude:search" content="A pocket poetry reader for subway rides. Choose how many stops you have and it lays out that many poems, one page at a time, in light or dark. Search a library of older English poems, photograph a page of a book to bring a poem in, write your own, and turn lines into a poster. Plain, quiet type with a glass slider.">
+<meta name="claude:search" content="A pocket poetry reader for subway rides. Choose how many stops you have and it lays out that many poems, one page at a time, in light or dark. Search a library of older English poems, photograph a page to bring a poem in, write one, and turn lines into a poster. Plain, quiet type with a glass slider.">
 <meta name="description" content="one poem per stop. works underground.">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -133,7 +133,11 @@ section{margin-top:40px}
 .row{display:block;width:100%;min-height:44px;padding:11px 0;text-wrap:balance;overflow-wrap:anywhere}
 .split{display:flex;gap:16px;border-top:1px solid var(--rule)}
 .split .row{flex:1;min-width:0}.split .side{flex:none;min-height:44px;color:var(--soft);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
-.split .gone{flex:1;min-height:44px;padding:11px 0;color:var(--soft)}
+/* What is removed fades from left to right. Until it is gone, undo brings it back. */
+.leaving>.row,#toast.fades{-webkit-mask:linear-gradient(90deg,transparent 33.3%,#000 66.6%) 100% 0/300% 100% no-repeat;mask:linear-gradient(90deg,transparent 33.3%,#000 66.6%) 100% 0/300% 100% no-repeat;animation:leave 6s linear forwards}
+@keyframes leave{to{-webkit-mask-position:0 0;mask-position:0 0}}
+.leaving>.row{pointer-events:none;flex:0 1 auto;width:auto}.leaving>.row+.side{margin-left:auto}.leaving>.side:not(:last-child){visibility:hidden}.leaving>.side:last-child{color:var(--ink)}
+.closing{overflow:hidden;border-color:transparent;transition:height .28s var(--out),opacity .2s}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chips button{min-height:44px;padding:0 14px;border:1px solid var(--rule)}
 .chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -232,7 +236,7 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
 <main id="ride" hidden>
   <p id="intro">Keep the poems you love in your pocket, and read one at every stop. No signal needed.</p>
   <p id="saved" class="soft" role="status" style="margin-top:6px" hidden></p>
-  <button id="homeAdd">add a poem from a book</button>
+  <button id="homeAdd">add a poem</button>
   <h1 tabindex="-1" id="count"></h1>
   <p id="mins" class="soft" style="margin-top:12px"></p>
   <div id="picks"><label>From <select id="from"></select></label><label><span class="vh">Which ones</span><select id="flt"></select></label></div>
@@ -248,7 +252,7 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
 
 <main id="collection" hidden>
   <h1 class="big" tabindex="-1">Collection</h1>
-  <div class="stack"><button class="key" id="toAdd">add a poem from a book</button><button class="key" id="toWrite">write my own</button></div>
+  <div class="stack"><button class="key" id="toAdd">add a poem</button><button class="key" id="toWrite">write a poem</button></div>
   <p id="msg" role="status" style="margin-top:14px"></p>
   <div id="groups"></div>
   <div class="acts" style="margin-top:28px"><button id="backup" hidden>back up my collection to a file</button></div>
@@ -285,7 +289,7 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
     <div id="wPhoto" hidden><img alt="Your photo of the page"></div>
     <div id="wCheck" hidden><p class="soft" style="margin-top:10px">Not sure about these words. Tap one to find it.</p><div class="chips" id="wWords"></div></div>
     <textarea class="big" id="fTitle" rows="1" placeholder="Title" aria-label="Title" autocomplete="off" maxlength="200"></textarea>
-    <input id="fBy" placeholder="who wrote it" aria-label="Author" autocomplete="off" maxlength="80">
+    <input id="fBy" placeholder="Poet" aria-label="Poet" autocomplete="off" maxlength="80">
     <textarea id="fText" placeholder="Leave an empty line between stanzas." aria-label="Text" required></textarea>
     <select id="wOld" aria-label="Older drafts" hidden></select>
     <div class="keys"><button type="button" class="key" id="del">delete</button><button class="key main">keep on this phone</button></div>
@@ -318,13 +322,13 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
 <main id="dev" hidden>
   <h1 class="big" tabindex="-1">Developer</h1>
   <p id="devMsg" role="status" style="margin-top:12px"></p>
-  <section><h2>Test copy</h2><p class="soft" id="devWhat"></p><div class="stack"><button class="key" id="devNew">start as a new person</button><button class="key" id="devFull">start with a full collection</button><button class="key main" id="devOut" hidden>back to my own poems</button></div></section>
+  <section><h2>Test copy</h2><p class="soft" id="devWhat"></p><div class="stack"><button class="key" id="devNew">start as a new person</button><button class="key" id="devFull">start with a full collection</button><button class="key main" id="devOut" hidden>back to my collection</button></div></section>
   <section><h2>Layout</h2><div class="stack"><button class="key" id="devHard">read the hardest poems</button><button class="key" id="devEdge" aria-pressed="false"></button></div></section>
   <section><h2>This phone</h2><ul id="devInfo"></ul><div class="stack"><button class="key" id="devCheck">check for a new version</button><button class="key" id="devCopy">copy this report</button></div></section>
 </main>
 
 <main id="read" hidden>
-  <header class="bar"><nav class="wide" aria-label="Poem"><button id="save" aria-pressed="false">save</button><button id="toLines">lines</button><button id="toType" aria-label="Letter size and style">Aa</button><button id="toPoster">poster</button><button id="close" class="out">close</button></nav></header>
+  <header class="bar"><nav class="wide" aria-label="Poem"><button id="save" aria-pressed="false">save</button><button id="toLines">lines</button><button id="toType" aria-label="text size and style">text</button><button id="toPoster">poster</button><button id="close" class="out">close</button></nav></header>
   <h1 class="vh" id="title" tabindex="-1"></h1>
   <div id="page"></div>
   <div id="measure" class="verse" aria-hidden="true"></div>
@@ -760,7 +764,7 @@ function program(n,from,flt){
 }
 function pickFrom(v){
   if(v==='coll'){const k=new Set(store.get('kept',[]));return p=>p.mine||k.has(p.id)}
-  if(v==='mine')return p=>p.mine&&p.kind==='mine';
+  if(v==='mine')return p=>p.mine;
   return()=>true;
 }
 // Where poems come from is one choice. Which of those is a second one.
@@ -772,8 +776,8 @@ function pickFilter(f){
 const allow=(s,f)=>{const a=pickFrom(s),b=pickFilter(f);return p=>a(p)&&b(p)};
 function sources(){const m=mine(),a=[['all','everything']];
   if(m.length||store.get('kept',[]).some(byId))a.push(['coll','my collection']);
-  if(m.some(x=>(x.kind||'mine')==='mine'))a.push(['mine','what I wrote']);return a}
-const source=()=>{const v=store.get('src','all');return sources().some(s=>s[0]===v)?v:'all'};
+  if(m.length&&store.get('kept',[]).some(byId))a.push(['mine','added poems']);return a}
+const source=()=>{const v=store.get('src','all');return sources().some(s=>s[0]===v)?v:v==='mine'&&mine().length?'coll':'all'};
 const filter=()=>{const v=store.get('flt','any');return v==='new'?v:'any'};
 // A newer version is already on the phone. It is put in place on the home page, never in the middle of a poem or a draft.
 let newer=false;function renew(){if(newer&&(view==='ride'||view==='dev')&&!peeked&&!shut&&!held){newer=false;location.reload()}}
@@ -947,31 +951,39 @@ function fillCollection(){
   const box=$('groups'),o=own(),kept=store.get('kept',[]).map(id=>BASE.get(id)).filter(Boolean);box.textContent='';
   const un=Object.entries(drafts()).filter(([k])=>!o.some(p=>p.id===k)).sort((a,b)=>b[1].t-a[1].t);
   if(un.length){const s=el('section'),h=el('h2','Unfinished '),ul=el('ul');h.append(el('span',String(un.length),'soft'));ul.style.marginTop='8px';for(const [k,d] of un)ul.append(unRow(k,d));s.append(h,ul);box.append(s)}
-  for(const [head,ps] of [['Written by me',o.filter(p=>p.kind==='mine')],['From my books',o.filter(p=>p.kind==='book')],['From files',o.filter(p=>p.kind==='file')],['Saved',kept]]){
+  for(const [head,ps] of [['Added',o],['Saved',kept]]){
     if(!ps.length)continue;const s=el('section'),h=el('h2',head+' '),ul=el('ul');h.append(el('span',String(ps.length),'soft'));ul.style.marginTop='8px';
     for(const p of ps)ul.append(row(p));s.append(h,ul);box.append(s)}
   const mr=[...new Set(marks().map(m=>m.id))].map(byId).filter(Boolean).flatMap(p=>runs(p)).sort((a,b)=>b.d-a.d);
   if(mr.length){const s=el('section'),h=el('h2','Marked lines '),ul=el('ul'),more=el('button','show more','row');h.append(el('span',String(mr.length),'soft'));ul.style.marginTop='8px';more.style.textDecoration='underline';let n=0;
     const add=()=>{for(const r of mr.slice(n,n+10))ul.append(markRow(r));n+=10;more.hidden=n>=mr.length};more.onclick=add;add();s.append(h,ul,more);box.append(s)}
-  $('msg').textContent=note||(o.length||kept.length||mr.length||un.length?'':'Empty for now. Poems you save, copy from a book, or write yourself will stay here, and so will the lines you mark. Hold a line while reading to mark it.');note='';
+  $('msg').textContent=note||(o.length||kept.length||mr.length||un.length?'':'Empty for now. Poems you save or add will stay here, and so will the lines you mark. Hold a line while reading to mark it.');note='';
   $('backup').hidden=!(o.length||kept.length||mr.length||un.length);
 }
 function unRow(k,d){const li=el('li',null,'split'),b=el('button',d.title.trim()||d.text.trim().split('\n')[0].slice(0,60)||'No title yet','row'),x=el('button','remove','side');b.onclick=()=>go({v:'write',draft:k});
-  x.onclick=()=>{const was=dropDraft(k)||d,g=el('li',null,'split'),u=el('button','undo','side');g.append(el('p','Removed the draft','gone'),u);li.replaceWith(g);u.onclick=()=>{store.set('drafts',{...drafts(),[k]:was});g.replaceWith(unRow(k,was))}};li.append(b,x);return li}
+  x.onclick=()=>{const was=dropDraft(k)||d;leave(li,()=>store.set('drafts',{...drafts(),[k]:was}))};li.append(b,x);return li}
+/* The row stays where it is and fades. Undo works for as long as something is left of it; then the row closes and the ones below move up. */
+const LEAVE=6000;
+function leave(li,restore){
+  const x=li.lastElementChild,b=li.firstElementChild,ul=li.parentNode,s=ul.closest('section'),n=s&&s.querySelector('h2 .soft'),act=x.onclick,name=x.getAttribute('aria-label'),count=d=>{if(n)n.textContent=+n.textContent+d};
+  li.classList.add('leaving');b.tabIndex=-1;x.textContent='undo';x.setAttribute('aria-label','undo remove '+b.firstChild.textContent);count(-1);
+  const end=setTimeout(()=>{if(!li.isConnected)return;x.onclick=null;li.style.height=li.offsetHeight+'px';li.offsetHeight;li.classList.add('closing');li.style.height=li.style.opacity='0';
+    setTimeout(()=>{if(!li.isConnected)return;li.remove();const more=s&&s.querySelector(':scope>button');if(!ul.children.length){if(more&&!more.hidden)more.click();else if(s)s.remove()}if(!$('groups').children.length)fillCollection()},300)},LEAVE);
+  x.onclick=()=>{clearTimeout(end);restore();li.classList.remove('leaving');b.removeAttribute('tabindex');x.textContent='remove';name?x.setAttribute('aria-label',name):x.removeAttribute('aria-label');x.onclick=act;count(1)}}
 function row(p){return item(p,(p.mine?[['edit',()=>go({v:'write',id:p.id})]]:[]).concat([['remove',(e,li)=>remove(p,li)]]))}
 function remove(p,li){
-  const was=store.get('mine',[]),i=was.findIndex(m=>m.id===p.id),m=was[i],kept=store.get('kept',[]),k=kept.indexOf(p.id);
+  const was=store.get('mine',[]),i=was.findIndex(m=>m.id===p.id),m=was[i],kept=store.get('kept',[]),k=kept.indexOf(p.id),d=p.mine&&dropDraft(p.id);
   if(p.mine)store.set('mine',was.filter(x=>x.id!==p.id));else store.set('kept',kept.filter(x=>x!==p.id));deal();
-  const g=el('li',null,'split'),u=el('button','undo','side');g.append(el('p','Removed '+p.title,'gone'),u);li.replaceWith(g);
-  u.onclick=()=>{if(p.mine){const l=mine();l.splice(Math.min(i,l.length),0,m);store.set('mine',l)}else{const l=store.get('kept',[]);l.splice(Math.min(k,l.length),0,p.id);store.set('kept',l)}deal();g.replaceWith(row(p))};
+  leave(li,()=>{if(p.mine){const l=mine();l.splice(Math.min(i,l.length),0,m);store.set('mine',l);if(d)store.set('drafts',{...drafts(),[p.id]:d})}else{const l=store.get('kept',[]);l.splice(Math.min(k,l.length),0,p.id);store.set('kept',l)}deal()});
 }
 $('toAdd').onclick=$('homeAdd').onclick=()=>go({v:'adding'});$('toWrite').onclick=$('aType').onclick=()=>{draft={kind:view==='adding'?'book':'mine',title:view==='adding'?$('aFind').value.trim():''};go({v:'write'})};
 
-/* ---------- adding a poem from a book ---------- */
+/* ---------- adding a poem ---------- */
+// How a poem came in says nothing about who wrote it, so nothing on screen sorts or names poems by that.
 let scanNo=0;
 function adding(){show('adding');$('aFind').value='';$('aFind').disabled=false;$('scan').hidden=true;hits()}
 function hits(){const q=$('aFind').value,on=norm(q).length>2,r=on?search(q,BASE.values()).slice(0,8):[];$('aHits').textContent='';for(const p of r)$('aHits').append(item(p,saver(p)));
-  $('aNote').textContent=r.length?'Not the one? Bring it in from your book.':on?'Not in the library. Bring it in from your book.':'Many older poems are already in the library. For anything newer, bring it in from your book. It stays on this phone.'}
+  $('aNote').textContent=r.length?'Not the one? Add it below.':on?'Not in the library. Add it below.':'Many older poems are already in the library. Add any other one below. It stays on this phone.'}
 let at;$('aFind').oninput=()=>{clearTimeout(at);at=setTimeout(hits,120)};
 $('snap').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;const no=++scanNo,say=t=>{if(no===scanNo)$('scanMsg').textContent=t};
@@ -1096,8 +1108,8 @@ function write(id,key){
     d=draft||(draft={kind:'mine'});if(!d.key)d.key='d'+newId();dkey=here.draft=d.key}
   const kept=drafts()[dkey],v={...(m||d),...kept};
   $('fTitle').value=v.title||'';$('fBy').value=v.by||'';$('fText').value=v.text||'';
-  $('writeHead').textContent=v.kind==='book'?(v.photo||m?'Check it against your book':'From a book'):m?'Edit':'Write';
-  $('fBy').placeholder=v.kind==='book'?'Poet':'Your name, if you like';
+  $('writeHead').textContent=v.photo?'Check it against the photo':m?'Edit':'Write';
+  
   $('del').textContent=m?'remove':'cancel';show('write');growTitle();
   showPhoto(d&&d.photo);if(m||kept&&!d.photo)idb('readonly',s=>s.get('photo:'+dkey)).then(b=>{if(b&&view==='write'&&(m?editing===id:draft===d)){if(d)d.photo=b;showPhoto(b)}}).catch(()=>{});
   const c=(d&&d.check)||[];$('wCheck').hidden=!c.length;$('wWords').textContent='';
@@ -1308,7 +1320,7 @@ $('page').addEventListener('contextmenu',e=>e.preventDefault());
 // Marks that sit next to each other in the poem belong together.
 function runs(p,live){const pt=parts(p),ks=[...pt.keys()],ms=marks().filter(m=>m.id===p.id&&(!live||pt.get(m.k)===m.t)),out=[];ms.map(m=>[ks.indexOf(m.k),m]).sort((a,b)=>a[0]-b[0]).forEach(([i,m])=>{const l=out[out.length-1];if(l&&i>0&&l.end===i-1){l.ms.push(m);l.end=i;l.d=Math.max(l.d,m.d)}else out.push({p,ms:[m],end:i,d:m.d})});return out}
 function unmark(ms){const gone=new Set(ms.map(m=>m.id+m.k));store.set('marks',marks().filter(m=>!gone.has(m.id+m.k)))}
-let tt;function toast(text,undo){const was=$('toast');if(was)was.remove();clearTimeout(tt);const t=el('div'),b=el('button','undo');t.id='toast';t.setAttribute('role','status');t.append(el('span',text));if(undo){b.onclick=()=>{t.remove();undo()};t.append(b)}else t.style.padding='12px 20px';document.body.append(t);tt=setTimeout(()=>t.remove(),undo?10000:4000)}
+let tt;function toast(text,undo){const was=$('toast');if(was)was.remove();clearTimeout(tt);const t=el('div'),b=el('button','undo');t.id='toast';t.setAttribute('role','status');t.append(el('span',text));if(undo){t.classList.add('fades');b.onclick=()=>{t.remove();undo()};t.append(b)}else t.style.padding='12px 20px';document.body.append(t);tt=setTimeout(()=>t.remove(),undo?LEAVE:4000)}
 function markMenu(y){const run=runs(cur.p,true).find(r=>r.ms.some(m=>m.k===y.dataset.k));if(!run)return;
   const ks=new Set(run.ms.map(m=>m.k)),rs=spans().filter(x=>ks.has(x.dataset.k)).map(x=>x.getBoundingClientRect()),r={left:Math.min(...rs.map(x=>x.left)),right:Math.max(...rs.map(x=>x.right)),top:Math.min(...rs.map(x=>x.top)),bottom:Math.max(...rs.map(x=>x.bottom))};r.width=r.right-r.left;
   const p=cur.p,again=()=>{if(cur&&cur.p.id===p.id)paintMarks()};
@@ -1318,7 +1330,7 @@ function markMenu(y){const run=runs(cur.p,true).find(r=>r.ms.some(m=>m.k===y.dat
 function markRow(r){
   const li=el('li',null,'split'),b=el('button',null,'row quote'),x=el('button','remove','side');for(const m of r.ms)b.append(el('b',m.t));b.append(el('small',r.p.title+(r.p.by?', '+r.p.by:'')));
   b.onclick=()=>go({v:'read',set:[r.p.id],i:0,pos:Math.floor(+r.ms[0].k),mark:r.ms[0].k});x.setAttribute('aria-label','remove mark from '+r.p.title);
-  x.onclick=()=>{unmark(r.ms);const g=el('li',null,'split'),un=el('button','undo','side');g.append(el('p','Removed the mark','gone'),un);li.replaceWith(g);un.onclick=()=>{store.set('marks',marks().concat(r.ms));g.replaceWith(markRow(r))}};
+  x.onclick=()=>{unmark(r.ms);leave(li,()=>store.set('marks',marks().concat(r.ms)))};
   li.append(b,x);return li;
 }
 $('nextB').onclick=()=>turn(1);$('prevB').onclick=()=>turn(-1);
