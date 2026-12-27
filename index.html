@@ -41,12 +41,13 @@ ul,ol{list-style:none;padding:0}
 .bar{position:fixed;z-index:4;top:0;left:0;right:0;height:calc(48px + var(--top));padding:var(--top) max(var(--g),calc(50% - 304px)) 0;background:var(--bg);display:flex;justify-content:space-between;align-items:center}
 .bar nav{display:flex;gap:8px;margin-right:-8px}
 .bar nav.wide{flex:1;justify-content:space-between;margin-left:-8px}
-.bar button{height:48px;padding:0 8px;color:var(--soft)}
+.bar button{white-space:nowrap;height:48px;padding:0 8px;color:var(--soft)}
 .bar .name{padding-left:0;color:var(--ink)}
 .bar [aria-current],.bar [aria-pressed=true],.bar .out{color:var(--ink)}
 main{max-width:640px;margin-inline:auto;padding:calc(64px + var(--top)) var(--g) calc(32px + var(--bot))}
-#homeBar,#dock,.pickbar{background:color-mix(in srgb,var(--bg) 74%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
-#tone{width:44px;display:grid;place-items:center;padding:0}
+.pickbar{background:var(--bg)}
+#tone{width:44px;display:grid;align-items:center;justify-items:end;padding:0 8px 0 0}
+@media(max-width:359px){.bar nav{gap:0}#homeBar button{padding:0 6px}#homeBar .name{padding-left:0}#homeBar #tone{width:36px;padding:0 8px 0 0}}
 #tone svg{display:block;width:18px;height:18px;color:var(--ink)}
 html.fixed #homeBar{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
 .key{height:52px;padding:0 16px;border:1px solid var(--ink)}
@@ -146,7 +147,7 @@ section{margin-top:40px}
 .split small{display:block;font-size:inherit;color:var(--soft)}
 .acts{display:flex;gap:20px}.acts>*{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 
-#find,#aFind{width:100%;height:52px;margin-top:20px;font-size:19px;background:none;border:0;border-bottom:1px solid var(--ink);border-radius:0;outline-offset:4px}
+#find,#aFind{width:100%;padding:0;height:52px;margin-top:20px;font-size:19px;background:none;border:0;border-bottom:1px solid var(--ink);border-radius:0;outline-offset:4px}
 ::placeholder{color:var(--soft);opacity:1}
 
 details summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;border-top:1px solid var(--rule)}
@@ -214,8 +215,10 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
 #homeAdd{align-self:flex-start;margin-bottom:12px}
 #picks{margin-top:10px}
 #set{flex:1 1 0;min-height:0;margin:4px calc(-1*var(--g)) 0;padding:0 var(--g) 12px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-#dock{position:static;margin:0 calc(-1*var(--g))}
+#dock{position:relative;margin:0 calc(-1*var(--g))}
+@media(min-width:641px){#dock{border-top-color:transparent}#dock::before{content:"";position:fixed;left:0;right:0;height:1px;margin-top:-1px;background:var(--rule)}}
 }
+@media(max-height:639px){#homeAdd{margin-bottom:6px}#ride #mins{margin-top:10px!important}#ride #picks{margin-top:0;margin-bottom:0}#set{margin-top:0}#set>li:first-child>*{padding-top:0}}
 </style>
 </head>
 <body>
@@ -248,7 +251,7 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
   <div class="stack"><button class="key" id="toAdd">add a poem from a book</button><button class="key" id="toWrite">write my own</button></div>
   <p id="msg" role="status" style="margin-top:14px"></p>
   <div id="groups"></div>
-  <div class="acts" style="margin-top:28px"><button id="backup" hidden>back up my poems to a file</button></div>
+  <div class="acts" style="margin-top:28px"><button id="backup" hidden>back up my collection to a file</button></div>
 </main>
 
 <main id="adding" hidden>
@@ -277,7 +280,7 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
 </main>
 
 <main id="write" hidden>
-  <form id="form">
+  <form id="form" novalidate>
     <h1 tabindex="-1" id="writeHead"></h1>
     <div id="wPhoto" hidden><img alt="Your photo of the page"></div>
     <div id="wCheck" hidden><p class="soft" style="margin-top:10px">Not sure about these words. Tap one to find it.</p><div class="chips" id="wWords"></div></div>
@@ -321,7 +324,7 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
 </main>
 
 <main id="read" hidden>
-  <header class="bar"><nav class="wide" aria-label="Poem"><button id="save" aria-pressed="false">save</button><button id="toLines">lines</button><button id="toType">type</button><button id="toPoster">poster</button><button id="close" class="out">close</button></nav></header>
+  <header class="bar"><nav class="wide" aria-label="Poem"><button id="save" aria-pressed="false">save</button><button id="toLines">lines</button><button id="toType" aria-label="Letter size and style">Aa</button><button id="toPoster">poster</button><button id="close" class="out">close</button></nav></header>
   <h1 class="vh" id="title" tabindex="-1"></h1>
   <div id="page"></div>
   <div id="measure" class="verse" aria-hidden="true"></div>
@@ -698,7 +701,7 @@ const about=k=>ABOUT[k][1].map(byId).filter(Boolean);
 /* ---------- photos live in the phone's own database, never anywhere else ---------- */
 function idb(mode,fn){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>no(r.error);
   r.onsuccess=()=>{const d=r.result,t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}}})}
-async function sweep(){try{const ids=new Set(mine().map(m=>'photo:'+m.id));for(const k of await idb('readonly',s=>s.getAllKeys()))if(k==='poems'||(String(k).startsWith('photo:')&&!ids.has(k)))await idb('readwrite',s=>s.delete(k))}catch(e){}}
+async function sweep(){try{const ids=new Set([...mine().map(m=>m.id),...Object.keys(store.get('drafts',{}))].map(k=>'photo:'+k));for(const k of await idb('readonly',s=>s.getAllKeys()))if(k==='poems'||(String(k).startsWith('photo:')&&!ids.has(k)))await idb('readwrite',s=>s.delete(k))}catch(e){}}
 
 /* ---------- look ---------- */
 const DEF={size:0,wght:400,lead:1.32,dark:false,mode:'page',face:'sans',chunk:'phrase'};
@@ -730,7 +733,7 @@ const trail=[];let here={v:'ride'},spare=0,view='',cur=null;
 function go(s){trail.push(here);if(spare)spare--;else try{history.pushState(null,'')}catch(e){}route(s)}
 function back(){if(trail.length)spare++;route(trail.pop()||{v:'ride'})}
 addEventListener('popstate',()=>{if(spare){spare--;return}route(trail.pop()||{v:'ride'})});
-function route(s){if(peeked){unpeek();if(s.v==='ride'&&view==='ride'){here=s;return}}here=s;({ride,library,collection,adding,dev,write:()=>write(s.id),read:()=>read(s),end:()=>end(s.set),poster:()=>poster(s)}[s.v]||ride)()}
+function route(s){if(peeked){unpeek();if(s.v==='ride'&&view==='ride'){here=s;return}}here=s;({ride,library,collection,adding,dev,write:()=>write(s.id,s.draft),read:()=>read(s),end:()=>end(s.set),poster:()=>poster(s)}[s.v]||ride)()}
 function show(v){
   if(shut)shut();{const t=$('toast');if(t)t.remove()}view=v;for(const n of ['ride','collection','adding','library','write','read','end','poster','dev'])$(n).hidden=n!==v;
   $('homeBar').hidden=v==='read';$('navRide').hidden=$('navLib').hidden=$('navColl').hidden=$('tone').hidden=v==='poster';$('navClose').hidden=v!=='poster';$('type').hidden=true;
@@ -942,15 +945,19 @@ let note='';
 function collection(){show('collection');fillCollection()}
 function fillCollection(){
   const box=$('groups'),o=own(),kept=store.get('kept',[]).map(id=>BASE.get(id)).filter(Boolean);box.textContent='';
+  const un=Object.entries(drafts()).filter(([k])=>!o.some(p=>p.id===k)).sort((a,b)=>b[1].t-a[1].t);
+  if(un.length){const s=el('section'),h=el('h2','Unfinished '),ul=el('ul');h.append(el('span',String(un.length),'soft'));ul.style.marginTop='8px';for(const [k,d] of un)ul.append(unRow(k,d));s.append(h,ul);box.append(s)}
   for(const [head,ps] of [['Written by me',o.filter(p=>p.kind==='mine')],['From my books',o.filter(p=>p.kind==='book')],['From files',o.filter(p=>p.kind==='file')],['Saved',kept]]){
     if(!ps.length)continue;const s=el('section'),h=el('h2',head+' '),ul=el('ul');h.append(el('span',String(ps.length),'soft'));ul.style.marginTop='8px';
     for(const p of ps)ul.append(row(p));s.append(h,ul);box.append(s)}
-  const mr=[...new Set(marks().map(m=>m.id))].map(byId).filter(Boolean).flatMap(runs).sort((a,b)=>b.d-a.d);
+  const mr=[...new Set(marks().map(m=>m.id))].map(byId).filter(Boolean).flatMap(p=>runs(p)).sort((a,b)=>b.d-a.d);
   if(mr.length){const s=el('section'),h=el('h2','Marked lines '),ul=el('ul'),more=el('button','show more','row');h.append(el('span',String(mr.length),'soft'));ul.style.marginTop='8px';more.style.textDecoration='underline';let n=0;
     const add=()=>{for(const r of mr.slice(n,n+10))ul.append(markRow(r));n+=10;more.hidden=n>=mr.length};more.onclick=add;add();s.append(h,ul,more);box.append(s)}
-  $('msg').textContent=note||(o.length||kept.length||mr.length?'':'Empty for now. Poems you save, copy from a book, or write yourself will stay here, and so will the lines you mark. Hold a line while reading to mark it.');note='';
-  $('backup').hidden=!o.length;
+  $('msg').textContent=note||(o.length||kept.length||mr.length||un.length?'':'Empty for now. Poems you save, copy from a book, or write yourself will stay here, and so will the lines you mark. Hold a line while reading to mark it.');note='';
+  $('backup').hidden=!(o.length||kept.length||mr.length||un.length);
 }
+function unRow(k,d){const li=el('li',null,'split'),b=el('button',d.title.trim()||d.text.trim().split('\n')[0].slice(0,60)||'No title yet','row'),x=el('button','remove','side');b.onclick=()=>go({v:'write',draft:k});
+  x.onclick=()=>{const was=dropDraft(k)||d,g=el('li',null,'split'),u=el('button','undo','side');g.append(el('p','Removed the draft','gone'),u);li.replaceWith(g);u.onclick=()=>{store.set('drafts',{...drafts(),[k]:was});g.replaceWith(unRow(k,was))}};li.append(b,x);return li}
 function row(p){return item(p,(p.mine?[['edit',()=>go({v:'write',id:p.id})]]:[]).concat([['remove',(e,li)=>remove(p,li)]]))}
 function remove(p,li){
   const was=store.get('mine',[]),i=was.findIndex(m=>m.id===p.id),m=was[i],kept=store.get('kept',[]),k=kept.indexOf(p.id);
@@ -1037,50 +1044,77 @@ async function words(pic){
   return{text:ls.map((l,i)=>(i&&gap[i]>mid*1.55?'\n':'')+fix(l.text)).join('\n'),check:[...new Set(ls.flatMap(l=>l.words).filter(w=>w.confidence<82&&/\p{L}/u.test(w.text)).map(w=>fix(w.text)))].slice(0,12)};
 }
 const newId=()=>'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+// Older Windows files are not in the usual encoding.
+async function fileText(f){const b=new Uint8Array(await f.arrayBuffer());if(b[0]===255&&b[1]===254)return new TextDecoder('utf-16le').decode(b);
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){return new TextDecoder('windows-1252').decode(b)}}
 $('file').onchange=async e=>{
-  const list=mine();let n=0,bad=0;
+  const list=mine(),kept=store.get('kept',[]),ms=marks(),dr=drafts();let n=0,saved=0,lines=0,unfin=0,bad=0;
   for(const f of e.target.files){
     try{
-      if(f.size>1e6)throw 0;const t=await f.text();
-      if(/\.json$/i.test(f.name)){
-        for(const m of JSON.parse(t)){if(typeof m.text!=='string'||!m.text.trim()||list.some(x=>x.text===m.text&&x.title===m.title))continue;
-          list.unshift({id:newId(),title:String(m.title||'Untitled'),by:String(m.by||''),text:m.text,kind:['mine','book','file'].includes(m.kind)?m.kind:'file'});n++}
+      const json=/\.json$/i.test(f.name);if(f.size>(json?5e7:1e6))throw 0;const t=await fileText(f);
+      if(json){
+        const all=JSON.parse(t),from=Array.isArray(all)?all:all.mine||[],ids={};
+        for(const m of from.slice().reverse()){if(!m||typeof m.text!=='string'||!m.text.trim())continue;
+          const same=list.find(x=>x.text===m.text&&x.title===m.title);if(same){ids[m.id]=same.id;continue}
+          const id=/^m[a-z0-9]{6,20}$/.test(m.id)&&!list.some(x=>x.id===m.id)&&!BASE.has(m.id)?m.id:newId();ids[m.id]=id;
+          const x={id,title:String(m.title||'Untitled'),by:String(m.by||''),text:m.text,kind:['mine','book','file'].includes(m.kind)?m.kind:'file'};
+          if(Array.isArray(m.old))x.old=m.old.filter(o=>o&&typeof o.text==='string').map(o=>({t:+o.t||0,text:o.text})).slice(0,20);
+          list.unshift(x);n++}
+        for(const k of [].concat(all.kept||[]))if(BASE.has(k)&&!kept.includes(k)){kept.push(k);saved++}
+        for(const m of [].concat(all.marks||[])){if(!m||typeof m.t!=='string')continue;const id=ids[m.id]||m.id,k=String(m.k);if((BASE.has(id)||list.some(x=>x.id===id))&&!ms.some(x=>x.id===id&&x.k===k)){ms.push({id,k,t:m.t,d:+m.d||0});lines++}}
+        for(const [k,d] of Object.entries(all.drafts||{}))if(d&&typeof d.text==='string'&&/^d?m[a-z0-9]{6,20}$/.test(k)){const id=ids[k]||k;if(!dr[id]&&(id[0]==='d'||list.some(x=>x.id===id))){dr[id]={title:String(d.title||''),by:String(d.by||''),text:d.text,kind:d.kind==='book'?'book':'mine',t:+d.t||0};unfin++}}
       }else{if(!t.trim()||t.includes('\u0000'))throw 0;
         list.unshift({id:newId(),title:f.name.replace(/\.[^.]+$/,''),by:'',text:t,kind:'file'});n++}
     }catch(x){bad++}
   }
-  e.target.value='';if(n&&!store.set('mine',list)){n=0;bad++}
-  deal();note=(n?n+' added.':'Nothing added.')+(bad?' '+bad+' could not be read. Plain text files work, up to 1 MB.':'');back();
-};
-async function download(blob,name){
+  e.target.value='';let full=n&&!store.set('mine',list);if(full)n=saved=lines=unfin=0;
+  if(saved&&!store.set('kept',kept)){full=true;saved=0}if(lines&&!store.set('marks',ms)){full=true;lines=0}if(unfin&&!store.set('drafts',dr)){full=true;unfin=0}
+  const got=[n&&n+(n===1?' poem':' poems'),saved&&saved+' saved',lines&&lines+(lines===1?' marked line':' marked lines'),unfin&&unfin+' unfinished'].filter(Boolean);
+  deal();note=(got.length?'Added '+got.join(', ')+'.':'Nothing added.')+(full?' This phone is out of space.':'')+(bad?' '+bad+' could not be read. Plain text files work, up to 1 MB.':'');back();
+};async function download(blob,name){
   if(window.claude&&claude.use)try{const d=await Promise.race([claude.use('downloads'),new Promise(r=>setTimeout(r,3000,null))]);if(!d)return false;await d.save({filename:name,data:blob});return true}catch(e){return false}
   const u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);return true}
-$('backup').onclick=()=>download(new Blob([JSON.stringify(mine(),null,1)],{type:'application/json'}),'no-service-yours.json');
+$('backup').onclick=()=>download(new Blob([JSON.stringify({app:'no service',mine:mine(),kept:store.get('kept',[]),marks:marks(),drafts:drafts()},null,1)],{type:'application/json'}),'no-service-collection.json');
 
 /* ---------- write ---------- */
-let editing=null,sure=false,draft=null,picURL='';
+let editing=null,draft=null,picURL='';
 function showPhoto(b){if(picURL)URL.revokeObjectURL(picURL);picURL=b?URL.createObjectURL(b):'';$('wPhoto').hidden=!b;$('wPhoto').classList.remove('near');if(b)$('wPhoto').firstChild.src=picURL}
 $('wPhoto').onclick=()=>$('wPhoto').classList.toggle('near');
-function write(id){
-  const m=mine().find(m=>m.id===id);editing=m?id:null;sure=false;
-  const d=m?null:draft||(draft={kind:'mine'}),v=m||d;if(m)draft=null;
+/* Everything typed is stored while it is typed. What is not finished waits in the collection under Unfinished. */
+let dkey='',texts=[''];
+const drafts=()=>store.get('drafts',{});
+function dropDraft(k){const a=drafts(),d=a[k];delete a[k];store.set('drafts',a);return d}
+function keepDraft(){
+  const m=mine().find(m=>m.id===editing),d={title:$('fTitle').value,by:$('fBy').value,text:$('fText').value,kind:m?m.kind:draft&&draft.kind||'mine',t:Date.now()};
+  if(m?d.title===(m.title||'')&&d.by===(m.by||'')&&d.text===m.text:!(d.title+d.by+d.text).trim())return dropDraft(dkey);
+  const a=drafts();if(!a[dkey]&&draft&&draft.photo)idb('readwrite',s=>s.put(draft.photo,'photo:'+dkey)).catch(()=>{});
+  a[dkey]=d;if(!store.set('drafts',a))$('writeHead').textContent='this phone is out of space for it'}
+function write(id,key){
+  const m=mine().find(m=>m.id===id);editing=m?id:null;let d=null;
+  if(m){draft=null;dkey=id}
+  else{if(key&&!(draft&&draft.key===key))draft={kind:(drafts()[key]||{}).kind||'mine',key};
+    d=draft||(draft={kind:'mine'});if(!d.key)d.key='d'+newId();dkey=here.draft=d.key}
+  const kept=drafts()[dkey],v={...(m||d),...kept};
   $('fTitle').value=v.title||'';$('fBy').value=v.by||'';$('fText').value=v.text||'';
   $('writeHead').textContent=v.kind==='book'?(v.photo||m?'Check it against your book':'From a book'):m?'Edit':'Write';
   $('fBy').placeholder=v.kind==='book'?'Poet':'Your name, if you like';
-  $('del').textContent=m?'delete':'cancel';show('write');growTitle();
-  showPhoto(d&&d.photo);if(m)idb('readonly',s=>s.get('photo:'+id)).then(b=>{if(b&&editing===id)showPhoto(b)}).catch(()=>{});
+  $('del').textContent=m?'remove':'cancel';show('write');growTitle();
+  showPhoto(d&&d.photo);if(m||kept&&!d.photo)idb('readonly',s=>s.get('photo:'+dkey)).then(b=>{if(b&&view==='write'&&(m?editing===id:draft===d)){if(d)d.photo=b;showPhoto(b)}}).catch(()=>{});
   const c=(d&&d.check)||[];$('wCheck').hidden=!c.length;$('wWords').textContent='';
   for(const w of c){const b=el('button',w);b.type='button';b.onclick=()=>{const t=$('fText'),i=t.value.indexOf(w);if(i<0)return b.remove();t.focus();t.setSelectionRange(i,i+w.length);b.setAttribute('aria-pressed','true')};$('wWords').append(b)}
-  const o=(m&&m.old)||[],s=$('wOld');s.hidden=!o.length;s.textContent='';
-  if(o.length){s.append(el('option','this draft'));for(const x of o)s.append(el('option','draft from '+new Date(x.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));s.onchange=()=>{$('fText').value=s.selectedIndex?o[s.selectedIndex-1].text:m.text}}
+  const o=(m&&m.old)||[],s=$('wOld');s.hidden=!o.length;s.textContent='';texts=[$('fText').value,...o.map(x=>x.text)];
+  if(o.length){s.append(el('option','this draft'));for(const x of o)s.append(el('option','draft from '+new Date(x.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})))}
+  s.onchange=()=>{$('fText').value=texts[Math.max(0,s.selectedIndex)];keepDraft()};
+  if(!m&&!kept&&d.text)keepDraft();
+  if(m&&kept)toast('Your unsaved changes are back',()=>{dropDraft(id);if(view==='write'&&editing===id)write(id)});
 }
-// The title field grows with a long title, but a title stays one line of text.
+$('form').addEventListener('input',()=>{texts[Math.max(0,$('wOld').selectedIndex)]=$('fText').value;keepDraft()});// The title field grows with a long title, but a title stays one line of text.
 function growTitle(){const t=$('fTitle');t.style.height='auto';t.style.height=t.scrollHeight+'px'}
 $('fTitle').oninput=()=>{const t=$('fTitle');if(/[\r\n]/.test(t.value))t.value=t.value.replace(/\s*[\r\n]+\s*/g,' ');growTitle()};
 $('fTitle').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('fBy').focus()}};
 addEventListener('resize',()=>{if(view==='write')growTitle()});
 $('form').onsubmit=e=>{
-  e.preventDefault();const text=$('fText').value;if(!text.trim())return;
+  e.preventDefault();const text=$('fText').value;if(!text.trim()){toast('Write something first');$('fText').focus();return}
   const list=mine(),was=list.find(x=>x.id===editing),d=draft||{},m={id:editing||newId(),title:$('fTitle').value.trim()||stanzas(text)[0][0].slice(0,60),by:$('fBy').value.trim(),text,kind:was?was.kind||'mine':d.kind||'mine'};
   // Every earlier draft is kept, the way musicians keep older mixes.
   if(was)m.old=was.text!==text?[{t:Date.now(),text:was.text},...(was.old||[])].slice(0,20):was.old;
@@ -1088,14 +1122,14 @@ $('form').onsubmit=e=>{
   if(!was&&d.photo)idb('readwrite',s=>s.put(d.photo,'photo:'+m.id)).catch(()=>{});
   if(!store.set('mine',list)){$('writeHead').textContent='this phone is out of space for it';return}
   try{navigator.storage.persist()}catch(x){}
-  draft=null;deal();const fromAdd=trail.length&&trail[trail.length-1].v==='adding';if(fromAdd){trail.pop();spare++}note=was?'':'Added '+m.title+'.';back();
+  dropDraft(dkey);draft=null;deal();const fromAdd=trail.length&&trail[trail.length-1].v==='adding';if(fromAdd){trail.pop();spare++}note=was?'':'Added '+m.title+'.';back();
 };
 $('del').onclick=()=>{
-  if(!editing){draft=null;return back()}
-  if(!sure){sure=true;$('del').textContent='sure?';return}
-  store.set('mine',mine().filter(m=>m.id!==editing));store.set('kept',store.get('kept',[]).filter(i=>i!==editing));deal();back();
+  if(view!=='write')return;const k=dkey,again=()=>{deal();if(view==='collection')fillCollection()};
+  if(!editing){const d=dropDraft(k);draft=null;back();if(d)toast('Thrown away',()=>{store.set('drafts',{...drafts(),[k]:d});again()});return}
+  const was=mine(),i=was.findIndex(m=>m.id===k),m=was[i],d=dropDraft(k);store.set('mine',was.filter(x=>x.id!==k));deal();back();
+  toast('Removed',()=>{const l=mine();l.splice(Math.min(i,l.length),0,m);store.set('mine',l);if(d)store.set('drafts',{...drafts(),[k]:d});again()});
 };
-
 /* ---------- read ---------- */
 let pages=[],pg=0;
 const cv=document.createElement('canvas').getContext('2d');
@@ -1113,7 +1147,7 @@ function read(s){
 }
 function lay(){
   $('toLines').textContent=look.mode==='lines'?'page':'lines';
-  fitHead();pages=look.mode==='lines'?byLine():byPage();if(look.mode==='lines')fitAll();
+  document.documentElement.style.setProperty('--z',textSize(Math.min(608,$('page').clientWidth-32))+'px');fitHead();pages=look.mode==='lines'?byLine():byPage();if(look.mode==='lines')fitAll();
   pg=0;for(let k=0;k<pages.length;k++)if(pages[k].pos<=cur.pos)pg=k;
   draw();
 }
@@ -1125,7 +1159,7 @@ function fitHead(){
   const box=$('page'),m=$('measure'),st=document.documentElement.style,h=heading();st.removeProperty('--t');m.textContent='';m.style.width=Math.min(608,box.clientWidth-32)+'px';m.append(h);
   const max=box.clientHeight*(look.mode==='lines'?.9:.5);let z=parseFloat(getComputedStyle(h.firstChild).fontSize);
   if(h.firstChild.offsetHeight>z*3.5){z=Math.round(z*.64);st.setProperty('--t',z+'px')} // titles over three rows all share one smaller size
-  while(z>18&&h.offsetHeight>max){z-=2;st.setProperty('--t',z+'px')}h.remove()}
+  const low=Math.round(parseFloat(st.getPropertyValue('--z')||17)*1.35);while(z>18&&h.offsetHeight>(z>low?max:box.clientHeight*.95)){z-=2;st.setProperty('--t',z+'px')}h.remove()}
 
 // Like a printed book: one size for every poem. It depends on the screen and on your choice under type, never on the poem.
 // At this size about 95 of 100 lines fit on a phone. The others turn over.
@@ -1158,11 +1192,11 @@ function byPage(){
       if(fit===hs.length-1&&fit>2)fit--;
       if(fit<2&&hs.length>1&&hs[0]<H*.5&&(!start||page.head))fit=0;
       if(!fit&&hs[0]>H*.5){ // a long paragraph: fill the page with as many words as fit
-        const l=L[from],w=tokens(l.t);let a=0,first=l.first;
+        const l=L[from],w=tokens(l.t).flatMap(x=>x.length>24?x.match(/[\s\S]{1,8}(?![\uDC00-\uDFFF\u0300-\u036f\u0e31\u0e34-\u0e3a\u0e47-\u0e4e])|[\s\S]/g):[x]);let a=0,first=l.first;
         const off=[0];for(const x of w)off.push(off[off.length-1]+x.length);
         while(a<w.length){
           const s0=!page.nodes.length;let lo=0,hi=w.length-a;
-          while(lo<hi){const mid=(lo+hi+1)>>1;height(node(l,w.slice(a,a+mid).join(''),first,s0))<=H-used?lo=mid:hi=mid-1}
+          while(lo<hi){const mid=(lo+hi+1)>>1;height(node(l,w.slice(a,a+mid).join(''),first,s0,off[a]))<=H-used?lo=mid:hi=mid-1}
           if(lo<Math.min(8,w.length-a)){if(s0&&!page.head)lo=Math.max(1,lo);else{open(from+a/1e5);continue}}
           const e=node(l,w.slice(a,a+lo).join('').trim(),first,s0,off[a]);put(e,height(e.cloneNode(true)));
           a+=lo;first=false;if(a<w.length)open(from+a/1e5);
@@ -1256,8 +1290,8 @@ function paintMarks(){const on=new Set(marks().filter(m=>m.id===cur.p.id&&cur.pa
 let hold=null,heldAt=0;
 const spans=()=>[...$('page').querySelectorAll('[data-k]')];
 function stretchTo(k){const ys=[...new Set(spans().map(x=>x.dataset.k))],a=ys.indexOf(hold.k),b=ys.indexOf(k);if(b<0||hold.at===k)return;hold.at=k;
-  const has=new Set(hold.was.filter(m=>m.id===cur.p.id).map(m=>m.k)),d=Date.now();
-  store.set('marks',hold.was.concat(ys.slice(Math.min(a,b),Math.max(a,b)+1).filter(k=>!has.has(k)).map(k=>({id:cur.p.id,k,t:cur.parts.get(k),d}))));paintMarks()}
+  const live=m=>m.id!==cur.p.id||cur.parts.get(m.k)===m.t,has=new Set(hold.was.filter(m=>m.id===cur.p.id&&live(m)).map(m=>m.k)),d=Date.now(),add=ys.slice(Math.min(a,b),Math.max(a,b)+1).filter(k=>!has.has(k));
+  if(!store.set('marks',hold.was.filter(m=>live(m)||!add.includes(m.k)).concat(add.map(k=>({id:cur.p.id,k,t:cur.parts.get(k),d})))))toast('This phone is out of space');paintMarks()}
 // The line nearest to the finger, so gaps between lines do not matter.
 function lineAt(x,y){let best=null,far=1e9;for(const e of spans())for(const r of e.getClientRects()){const d=Math.max(r.top-y,y-r.bottom,0)*4+Math.max(r.left-x,x-r.right,0);if(d<far){far=d;best=e}}return best}
 function letGo(e){if(!hold)return;const h=hold;hold=null;clearTimeout(h.timer);clearTimeout(h.hint);for(const y of $('page').querySelectorAll('.press'))y.classList.remove('press');
@@ -1272,10 +1306,10 @@ for(const t of ['pointerup','pointercancel'])addEventListener(t,letGo);
 for(const t of ['pointerup','pointercancel'])addEventListener(t,letGo);
 $('page').addEventListener('contextmenu',e=>e.preventDefault());
 // Marks that sit next to each other in the poem belong together.
-function runs(p){const ks=[...parts(p).keys()],ms=marks().filter(m=>m.id===p.id),out=[];ms.map(m=>[ks.indexOf(m.k),m]).sort((a,b)=>a[0]-b[0]).forEach(([i,m])=>{const l=out[out.length-1];if(l&&i>0&&l.end===i-1){l.ms.push(m);l.end=i;l.d=Math.max(l.d,m.d)}else out.push({p,ms:[m],end:i,d:m.d})});return out}
+function runs(p,live){const pt=parts(p),ks=[...pt.keys()],ms=marks().filter(m=>m.id===p.id&&(!live||pt.get(m.k)===m.t)),out=[];ms.map(m=>[ks.indexOf(m.k),m]).sort((a,b)=>a[0]-b[0]).forEach(([i,m])=>{const l=out[out.length-1];if(l&&i>0&&l.end===i-1){l.ms.push(m);l.end=i;l.d=Math.max(l.d,m.d)}else out.push({p,ms:[m],end:i,d:m.d})});return out}
 function unmark(ms){const gone=new Set(ms.map(m=>m.id+m.k));store.set('marks',marks().filter(m=>!gone.has(m.id+m.k)))}
-let tt;function toast(text,undo){const was=$('toast');if(was)was.remove();clearTimeout(tt);const t=el('div'),b=el('button','undo');t.id='toast';t.setAttribute('role','status');t.append(el('span',text));if(undo){b.onclick=()=>{t.remove();undo()};t.append(b)}else t.style.padding='12px 20px';document.body.append(t);tt=setTimeout(()=>t.remove(),5000)}
-function markMenu(y){const run=runs(cur.p).find(r=>r.ms.some(m=>m.k===y.dataset.k));if(!run)return;
+let tt;function toast(text,undo){const was=$('toast');if(was)was.remove();clearTimeout(tt);const t=el('div'),b=el('button','undo');t.id='toast';t.setAttribute('role','status');t.append(el('span',text));if(undo){b.onclick=()=>{t.remove();undo()};t.append(b)}else t.style.padding='12px 20px';document.body.append(t);tt=setTimeout(()=>t.remove(),undo?10000:4000)}
+function markMenu(y){const run=runs(cur.p,true).find(r=>r.ms.some(m=>m.k===y.dataset.k));if(!run)return;
   const ks=new Set(run.ms.map(m=>m.k)),rs=spans().filter(x=>ks.has(x.dataset.k)).map(x=>x.getBoundingClientRect()),r={left:Math.min(...rs.map(x=>x.left)),right:Math.max(...rs.map(x=>x.right)),top:Math.min(...rs.map(x=>x.top)),bottom:Math.max(...rs.map(x=>x.bottom))};r.width=r.right-r.left;
   const p=cur.p,again=()=>{if(cur&&cur.p.id===p.id)paintMarks()};
   popup(r,[['copy',0,()=>{const t=run.ms.map(m=>m.t).join('\n')+'\n\n'+p.title+(p.by?', '+p.by:'');Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>toast('Copied'),()=>toast('This window does not allow copying'))}],
@@ -1297,7 +1331,8 @@ addEventListener('keydown',e=>{
 let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(()=>{if(cur)lay()},80)});
 addEventListener('visibilitychange',()=>{if(!document.hidden&&cur)awake(true)});
 $('close').onclick=$('navClose').onclick=$('endClose').onclick=back;
-$('toLines').onclick=()=>setLook({mode:look.mode==='lines'?'page':'lines'});
+// From the first page straight to the first line. The title alone on an empty screen looks as if the poem had gone.
+$('toLines').onclick=()=>{setLook({mode:look.mode==='lines'?'page':'lines'});if(look.mode==='lines'&&!pg&&pages.length>1){pg=1;cur.pos=pages[1].pos;draw()}};
 $('toType').onclick=()=>{$('type').hidden=!$('type').hidden};
 $('typeClose').onclick=()=>{$('type').hidden=true};
 $('toPoster').onclick=()=>go({v:'poster',id:cur.p.id,at:Math.max(0,cur.pos),sel:pages[pg].picks||[]});
@@ -1317,7 +1352,7 @@ $('again').onclick=()=>{trail.length=0;route({v:'ride'})};
 /* ---------- poster ---------- */
 let po=null;const MOST=24;
 options($('pPaper'),[['light',false],['dark',true]],()=>po&&po.dark,v=>{po.dark=v;poke()});
-options($('pShape'),[['story',1920],['post',1350]],()=>po&&po.h,v=>{po.h=v;poke()});
+options($('pShape'),[['tall',1920],['short',1350]],()=>po&&po.h,v=>{po.h=v;poke()});
 // Step one: tap the lines you want, like choosing lyrics to share.
 function poster(s){
   const p=byId(s.id);if(!p)return ride();
