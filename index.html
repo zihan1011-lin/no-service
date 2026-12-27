@@ -1398,7 +1398,9 @@ function stretchTo(k){const ys=[...new Set(spans().map(x=>x.dataset.k))],a=ys.in
 // The line nearest to the finger, so gaps between lines do not matter.
 function lineAt(x,y){let best=null,far=1e9;for(const e of spans())for(const r of e.getClientRects()){const d=Math.max(r.top-y,y-r.bottom,0)*4+Math.max(r.left-x,x-r.right,0);if(d<far){far=d;best=e}}return best}
 function letGo(e){if(!hold)return;const h=hold;hold=null;clearTimeout(h.timer);clearTimeout(h.hint);for(const y of $('page').querySelectorAll('.press'))y.classList.remove('press');
-  if(!h.on)return;heldAt=Date.now();$('hint').hidden=true;$('prevB').hidden=false;const y=spans().find(x=>x.dataset.k===h.k);if(cur&&y)markMenu(y)}
+  if(!h.on)return;heldAt=Date.now();$('hint').hidden=true;$('prevB').hidden=false;
+  // A new mark is simply made. The menu comes with a tap on a mark, or when the held line was marked already.
+  const y=spans().find(x=>x.dataset.k===h.k),old=new Set(h.was.map(m=>m.id+m.k));if(cur&&y&&!marks().some(m=>!old.has(m.id+m.k)))markMenu(y)}
 $('page').addEventListener('pointerdown',e=>{if(!e.isPrimary)return letGo();const y=e.target.closest('[data-k]');if(!y||e.button||shut)return;
   const k=y.dataset.k,same=spans().filter(x=>x.dataset.k===k);hold={k,x:e.clientX,y:e.clientY,on:false,was:marks()};
   hold.hint=setTimeout(()=>same.forEach(x=>x.classList.add('press')),110);
