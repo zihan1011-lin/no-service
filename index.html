@@ -26,7 +26,12 @@ body{background:var(--bg);color:var(--ink);font:400 17px/1.28 "Inter Tight","Hel
 button,input,textarea,label{font:inherit;letter-spacing:inherit;color:inherit}
 button{background:none;border:0;padding:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:disabled{opacity:.35;cursor:default}
-:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* The frame around a control is only for people who move with a keyboard. Fingers and mice never see it. */
+*{-webkit-tap-highlight-color:transparent}
+:focus,:focus-visible{outline:none}
+.kbd :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+input[type=search],#wOld{-webkit-appearance:none;appearance:none}
+input[type=search]::-webkit-search-decoration{-webkit-appearance:none}
 h1,h2{font:inherit;letter-spacing:inherit}h1:focus{outline:0}
 ul,ol{list-style:none;padding:0}
 .soft{color:var(--soft)}
@@ -70,7 +75,8 @@ main{max-width:640px;padding:calc(64px + var(--top)) var(--g) calc(32px + var(--
 #menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 18px 0 12px;border-radius:18px;text-align:left;outline:none}
 #menu button svg{flex:none;width:18px;height:18px;opacity:0}
 #menu button[aria-selected=true] svg{opacity:1}
-#menu button:focus-visible,#menu button:hover,#menu button:active{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+@media(hover:hover){#menu button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}}
+.kbd #menu button:focus-visible,#menu button:active{background:color-mix(in srgb,var(--ink) 9%,transparent)}
 #page{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .mk{background:color-mix(in srgb,var(--ink) 17%,var(--bg));-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:.045em .12em;margin:0 -.12em;border-radius:.12em}
 .mk,[data-k]{transition:background .18s}
@@ -95,7 +101,7 @@ main{max-width:640px;padding:calc(64px + var(--top)) var(--g) calc(32px + var(--
 #knob .solid{background:#fff;box-shadow:0 1.5px 12px rgba(0,0,0,.17),0 0 0 .5px rgba(0,0,0,.04)}
 #knob canvas{opacity:0;box-shadow:0 8px 22px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.08)}
 .rail input:focus,.rail input:focus-visible{outline:none}
-.rail:has(input:focus-visible) .solid{box-shadow:0 0 0 3px var(--bg),0 0 0 7px var(--ink)}
+.kbd .rail:has(input:focus-visible) .solid{box-shadow:0 0 0 3px var(--bg),0 0 0 7px var(--ink)}
 .rail:has(input:active) .solid{box-shadow:none}
 #track{height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 15%,transparent);margin:4px 0 14px;overflow:hidden}
 #track i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
@@ -116,14 +122,14 @@ section{margin-top:40px}
 .chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .stack{display:grid;gap:8px;margin-top:14px}
 .stack .key{display:flex;align-items:center;width:100%;cursor:pointer}
-input[type=file]:focus-visible+label{outline:2px solid var(--ink);outline-offset:2px}
+.kbd input[type=file]:focus-visible+label{outline:2px solid var(--ink);outline-offset:2px}
 #wPhoto{height:36svh;overflow:auto;border:1px solid var(--rule);margin-top:12px;touch-action:pan-x pan-y}
 #wPhoto img{display:block;width:100%;cursor:zoom-in}#wPhoto.near img{width:220%;cursor:zoom-out}
 #wOld{height:44px;border:0;background:none;color:var(--soft);font:inherit;letter-spacing:inherit}
 #scanPic{display:block;max-height:30svh;max-width:100%;margin:14px 0}
 .split small{display:block;font-size:inherit;color:var(--soft)}
 .acts{display:flex;gap:20px}.acts>*{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
-#file:focus-visible+label{outline:2px solid var(--ink)}
+
 #find,#aFind{width:100%;height:52px;margin-top:20px;font-size:19px;background:none;border:0;border-bottom:1px solid var(--ink);border-radius:0;outline-offset:4px}
 ::placeholder{color:var(--soft);opacity:1}
 
@@ -733,7 +739,7 @@ function drawRide(fresh){
     b.onclick=()=>go({v:'read',set:shown.slice(),i,pos:-1,ride:true});li.append(b);ol.append(li);at+=s});
   if(!set.length)ol.append(el('li',flt==='any'?'Nothing here fits this ride. Try more stops.':'Nothing here matches. Choose all poems, or everything.','soft'));
   shown=set.map(p=>p.id);$('start').disabled=!set.length;
-  const f=$('from'),s=sources();f.textContent='';for(const [v,t] of s){const o=el('option',t);o.value=v;f.append(o)}f.value=src;$('flt').value=flt;
+  const f=$('from'),s=sources();f.textContent='';for(const [v,t] of s){const o=el('option',t);o.value=v;f.append(o)}f.value=src;f.closest('label').hidden=s.length<2;$('flt').value=flt; // one source is no choice, so nothing to tap
 }
 /* The slider. Spring motion adapted from glassy-liquid (MIT, (c) 2026 thirtynine), sizes measured on iOS by
    liquidum (MIT). Full notices at the end of this file. The lens is drawn here pixel by pixel, so it looks the same in every browser. */
@@ -793,6 +799,8 @@ $('from').onchange=e=>{store.set('src',e.target.value);shown=[];drawRide()};
 {const f=$('flt');for(const [v,t] of [['any','all poems'],['new','not read yet']]){const o=el('option',t);o.value=v;f.append(o)}f.onchange=e=>{store.set('flt',e.target.value);shown=[];drawRide()}}
 /* Pop-up menu for every select, except on iPhone and iPad, which already have the real one. */
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
+addEventListener('keydown',e=>{if(e.key==='Tab'||e.key.startsWith('Arrow'))document.documentElement.classList.add('kbd')},true);
+addEventListener('pointerdown',()=>document.documentElement.classList.remove('kbd'),true);
 let shut=null;
 // items: [text, is it the current choice, what it does]
 function popup(r,items,{label='Choose',keys,back,over,pick=true}={}){ // pick: a list to choose from. Otherwise a row of actions, like the edit menu on iPhone.
