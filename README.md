@@ -151,7 +151,7 @@ Most poems from the last hundred years are still under copyright. no service onl
 
 ## How it works
 
-no service is a web page that keeps itself on your phone. There is no server behind it.
+no service is a web page that keeps itself on your phone. There is no server behind it. The app's own files are in the [site](https://github.com/zihan1011-lin/no-service/tree/site) branch.
 
 | | |
 |:--|:--|
@@ -160,7 +160,6 @@ no service is a web page that keeps itself on your phone. There is no server beh
 | `sw.js` | Keeps everything on the phone and brings new versions |
 | `manifest.webmanifest`, `icon-*.png` | The home screen icon |
 | `licenses.txt` | Sources and licences in full |
-| `docs` | The pictures on this page |
 
 - **Poems are unpacked only when needed**, so the app stays quick with 50,000 of them.
 - **Search runs in the background** and goes through every line of every poem.

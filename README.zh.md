@@ -151,7 +151,7 @@
 
 ## 工作原理
 
-no service 是一个保存在手机上的网页，没有后台服务器。
+no service 是一个保存在手机上的网页，没有后台服务器。应用文件在 [site](https://github.com/zihan1011-lin/no-service/tree/site) 分支中。
 
 | | |
 |:--|:--|
@@ -160,7 +160,6 @@ no service 是一个保存在手机上的网页，没有后台服务器。
 | `sw.js` | 离线保存和版本更新 |
 | `manifest.webmanifest`、`icon-*.png` | 主屏幕图标 |
 | `licenses.txt` | 完整的来源和许可说明 |
-| `docs` | 本页使用的图片 |
 
 - **按需解压**：只在需要时读取诗歌正文，诗歌数量不影响使用速度。
 - **后台搜索**：搜索范围包括每首诗的每一行。
